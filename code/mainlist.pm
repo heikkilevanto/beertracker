@@ -427,13 +427,11 @@ sub buttonline {
   if (glasses::isemptyglass($rec->{brewtype}) || $rec->{photocount}) {
     $html .= photos::photo_form($c, glass => $rec->{id}) . "\n";
   }
-  if (glasses::isemptyglass($rec->{brewtype}) || $rec->{comcount}) {
-    my $ctype = $rec->{brewtype} eq 'Night'                          ? 'night'
-              : $rec->{brewtype} =~ /^(Restaurant|Bar)$/i            ? 'location'
-              :                                                         'brew';
-    $html .= "<a href='$c->{url}?o=Comment&e=new&glass=$rec->{id}&commenttype=$ctype'>" .
-             "<span>(Comment)</span></a>\n";
-  }
+  my $ctype = $rec->{brewtype} eq 'Night'                          ? 'night'
+            : $rec->{brewtype} =~ /^(Restaurant|Bar)$/i            ? 'location'
+            :                                                         'brew';
+  $html .= "<a href=\'$c->{url}?o=Comment&e=new&glass=$rec->{id}&commenttype=$ctype'>" .
+           "<span style='font-size: small;'> (new comment)</span></a>\n";
   $html .= "<br/>\n";
   return $html;
 } # buttonline
