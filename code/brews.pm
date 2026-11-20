@@ -683,7 +683,7 @@ sub postbrew {
     if ( $tagval =~ /^x$/i ) {
       $c->{cgi}->param($tagparam, "");
     } elsif ( $tagval eq "" ) {
-      my $holiday = qr/(?:^|[^A-Za-z])(?:Jule|Yule|Joulu|Xmas|Christmas|Noel|Santa|Nisse)/i;
+      my $holiday = qr/(?:^|[^A-Za-z])(?:Jule|Yule|Joulu|Xmas|X-mas|Christmas|Noel|Santa|Nisse)/i;
       $c->{cgi}->param($tagparam, "xmas") if $name =~ $holiday;
     }
 
