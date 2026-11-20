@@ -158,21 +158,23 @@ sub render_timeline {
     my $sth = $c->{dbh}->prepare(q{
                SELECT tb.Id, tb.Tap, tb.Brew, b.Name AS BrewName,
                b.ShortName AS brew_shortname,
-               b.BrewType, b.SubType, b.BrewStyle, b.Alc, b.Tags,
+               b.BrewType, b.SubType, b.BrewStyle, b.Alc, b.Tags, b.IsGeneric,
                COALESCE(NULLIF(b.Country, ''), pl.Country) AS origin_country,
                tb.FirstSeen, tb.Gone, tb.Unusual,
                pl.Name AS ProducerName, pl.ShortName AS prod_shortname,
                pl.Id AS ProducerId,
+               br.rating_count, br.average_rating, br.comment_count,
                tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL
         FROM tap_beers tb
         LEFT JOIN brews b ON tb.Brew = b.Id
         LEFT JOIN locations pl ON b.ProducerLocation = pl.Id
+        LEFT JOIN brew_ratings br ON br.brew = b.Id AND br.Username = ?
         WHERE tb.Location = ? AND tb.Tap IS NOT NULL AND tb.Brew IS NOT NULL
           AND tb.FirstSeen <= ?
           AND (tb.Gone IS NULL OR tb.Gone >= ?)
         ORDER BY tb.Tap, tb.FirstSeen
     });
-    $sth->execute($loc_id, $env_end, $env_start);
+    $sth->execute($c->{username}, $loc_id, $env_end, $env_start);
 
     my %tap_days;     # tap -> [ rec-or-undef ] x N (chronological)
     my %details;      # bid -> info
@@ -195,6 +197,9 @@ sub render_timeline {
                 prodid=> $r->{ProducerId} || "",
                 alc   => $r->{Alc},
                 emoji => styles::tag_emojis($r->{Tags}),
+                marker => styles::seasonal_marker($r->{Tags}),
+                ratings => ($r->{IsGeneric} ? "" : comments::avgratings($c,
+                    $r->{rating_count}, $r->{average_rating}, $r->{comment_count})),
                 prodflag => styles::country_flag($r->{origin_country}),
                 color => "#$bg",
                 fg    => fg_for($c, $bg),
@@ -211,6 +216,8 @@ sub render_timeline {
             bid    => $bid,
             kegid  => $r->{Id},
             name   => $d->{name},
+            marker => $d->{marker},
+            ratings => $d->{ratings},
             style  => $d->{style},
             prod   => $d->{prod},
             prodflag => $d->{prodflag},
@@ -378,9 +385,12 @@ sub render_timeline {
                     . "data-kegid='" . util::htmlesc($rec->{kegid}) . "' "
                     . "onclick='showDetails(this)'>"
                     . util::htmlesc($rec->{name})
+                    . ($rec->{marker} || "")
                     . ($rec->{prod} ? " <span class='tap-prod'>"
                         . ($rec->{prodflag} ? $rec->{prodflag} . " " : "")
                         . util::htmlesc($rec->{prod}) . "</span>" : "")
+                    . ($rec->{ratings} ? " <span class='tap-rating'>"
+                        . $rec->{ratings} . "</span>" : "")
                     . "</span></td>\n";
             }
         }
@@ -453,6 +463,8 @@ sub _render_tap_detail_row {
 
     my $style_disp = styles::brewstyledisplay($c, $r->{BrewType}, $r->{SubType},
         "tap:$tap '" . ($r->{BrewName} // "") . "'", $r->{Tags});
+    my $ratings = $r->{IsGeneric} ? "" : comments::avgratings($c,
+        $r->{rating_count}, $r->{average_rating}, $r->{comment_count});
     my $prodname = $r->{prod_shortname} || $r->{ProducerName};
     my $prodflag = styles::country_flag($r->{origin_country});
     $prodname = "$prodflag $prodname" if ($prodflag && $prodname);
@@ -467,7 +479,9 @@ sub _render_tap_detail_row {
     my $beer = "$prod$sep$brew";
 
     print "<tr>";
-    print "<td>$style_disp</td>";
+    print "<td>$style_disp"
+        . ($ratings ? "<br/><span style='font-size:x-small;'>$ratings</span>" : "")
+        . "</td>";
     print "<td>$beer$unusual</td>";
     print "<td>" . util::htmlesc(substr($r->{FirstSeen}, 0, 16))
         . " &ndash; " . util::htmlesc($gone_disp) . "</td>";
@@ -484,19 +498,21 @@ sub render_single_tap {
     my $sth = $c->{dbh}->prepare(q{
         SELECT tb.Id, tb.Tap, tb.Brew, b.Name AS BrewName,
                b.ShortName AS brew_shortname,
-               b.BrewType, b.SubType, b.BrewStyle, b.Tags,
+               b.BrewType, b.SubType, b.BrewStyle, b.Tags, b.IsGeneric,
                COALESCE(NULLIF(b.Country, ''), pl.Country) AS origin_country,
                tb.FirstSeen, tb.Gone, tb.Unusual,
                pl.Name AS ProducerName, pl.ShortName AS prod_shortname,
                pl.Id AS ProducerId,
+               br.rating_count, br.average_rating, br.comment_count,
                tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL
         FROM tap_beers tb
         LEFT JOIN brews b ON tb.Brew = b.Id
         LEFT JOIN locations pl ON b.ProducerLocation = pl.Id
+        LEFT JOIN brew_ratings br ON br.brew = b.Id AND br.Username = ?
         WHERE tb.Location = ? AND tb.Tap = ? AND tb.Brew IS NOT NULL
         ORDER BY tb.FirstSeen DESC
     });
-    $sth->execute($loc_id, $tap);
+    $sth->execute($c->{username}, $loc_id, $tap);
 
     print "<h1>Tap #$tap at " . util::htmlesc($locname) . "</h1>\n";
     print "<p><a href='$c->{url}?o=Taps&loc=" . uri_escape_utf8($locname)

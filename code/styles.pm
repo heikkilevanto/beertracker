@@ -118,6 +118,24 @@ sub tag_emojis {
   return $html;
 } # tag_emojis
 
+# Emoji for tags that mark a seasonal beer. Returns the first matching marker,
+# or an empty string.
+my %SEASONAL_MARKER = (
+  xmas => "\x{1F384}", # 🎄
+);
+
+sub seasonal_marker {
+  my $tags = shift // "";
+  foreach my $tag ( split /\s+/, $tags ) {
+    next unless $tag;
+    $tag =~ s/^#+//;
+    next unless $tag;
+    $tag = lc($tag);
+    return $SEASONAL_MARKER{$tag} if exists $SEASONAL_MARKER{$tag};
+  }
+  return "";
+} # seasonal_marker
+
 my %COUNTRY_FLAGS;
 
 # Returns the Unicode flag for a known country. Denmark is deliberately blank.
