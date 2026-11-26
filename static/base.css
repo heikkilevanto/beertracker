@@ -105,6 +105,12 @@ input:disabled {
   border: 1px solid #555555;
 }
 
+/* Page-level feedback when any form is submitted */
+body.page-submitting {
+  opacity: 0.55;
+  transition: opacity 0.1s;
+}
+
 /* Table head inputs for filtering and sorting */
 thead input {
   user-select: none;    /* prevents text selection */

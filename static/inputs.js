@@ -937,3 +937,8 @@ document.addEventListener('click', function(e) {
   hideHelpPopup();
 });
 
+// Page-level feedback on any form submit: dim the page
+document.addEventListener('submit', function () {
+  document.body.classList.add('page-submitting');
+});
+
