@@ -937,8 +937,19 @@ document.addEventListener('click', function(e) {
   hideHelpPopup();
 });
 
-// Page-level feedback on any form submit: dim the page
-document.addEventListener('submit', function () {
+// Page-level feedback on any form submit or navigating link click: dim the page
+function dimPage() {
   document.body.classList.add('page-submitting');
+}
+document.addEventListener('submit', dimPage);
+document.addEventListener('click', function (e) {
+  var a = e.target.closest('a[href]');
+  if (!a) return;
+  var href = a.getAttribute('href') || '';
+  // Skip same-page anchors, javascript:, mailto:, tel:, and JS-handled links
+  if (href.indexOf('#') === 0 || href.indexOf('javascript:') === 0 ||
+      href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) return;
+  if (a.getAttribute('onclick')) return;
+  dimPage();
 });
 
