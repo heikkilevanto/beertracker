@@ -366,9 +366,7 @@ sub topstats {
   $color = "orange" if ($rec->{drinks} >= 7 );
   $color = "red" if ($rec->{drinks} >=10 );
   $color = "#f409c9" if ($rec->{drinks} >=13 ); # pinkish purple
-  if ($rec->{drinks} >= 10) {
-    $rec->{drinks} = sprintf("%1.0f", $rec->{drinks}) ;
-  } elsif ($rec->{drinks} > 0) {
+  if ($rec->{drinks} > 0) {
     $rec->{drinks} = sprintf("%1.1f", $rec->{drinks}) ;
   } else  {
     $rec->{drinks} = "0";
