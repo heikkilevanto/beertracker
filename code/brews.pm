@@ -653,6 +653,33 @@ sub dedupbrews {
 } # dedupbrews
 
 ################################################################################
+# Fill a brew's Country/Region from its producer when missing.
+# Returns ($country, $region). Read-only lookup of LOCATIONS.
+################################################################################
+sub brew_country_region {
+  my $c = shift;
+  my $brew_country = shift // "";
+  my $brew_region  = shift // "";
+  my $producer_id  = shift // "";
+  return ($brew_country, $brew_region)
+    unless defined $producer_id && $producer_id =~ /^\d+$/;
+  my $prod = db::getrecord($c, "LOCATIONS", $producer_id);
+  return ($brew_country, $brew_region) unless $prod;
+  my $prod_country = $prod->{Country} // "";
+  my $prod_region  = $prod->{Region}  // "";
+  if ($brew_country eq "" && $prod_country ne "") {
+    $brew_country = $prod_country;
+  }
+  # Corner case: brew has a country but no region - take region from producer
+  # only when the producer is in the same country.
+  if ($brew_country ne "" && $brew_region eq "" &&
+      $prod_country ne "" && $prod_country eq $brew_country && $prod_region ne "") {
+    $brew_region = $prod_region;
+  }
+  return ($brew_country, $brew_region);
+} # brew_country_region
+
+################################################################################
 # Update a brew, posted from the form in the selection above
 ################################################################################
 sub postbrew {
@@ -690,6 +717,13 @@ sub postbrew {
     my $defaults = {};
     $defaults->{BrewType} = util::param($c, "selbrewtype");
     $defaults->{IsGeneric} = "0";
+    my $pfx = $section;
+    my ($brew_country, $brew_region) = brew_country_region($c,
+        util::param($c, $pfx . "Country"),
+        util::param($c, $pfx . "Region"),
+        util::param($c, $pfx . "ProducerLocation"));
+    $defaults->{Country} = $brew_country if $brew_country ne "";
+    $defaults->{Region}  = $brew_region  if $brew_region  ne "";
     $id = db::insertrecord($c,  "BREWS", $section, $defaults);
     return $id;
 

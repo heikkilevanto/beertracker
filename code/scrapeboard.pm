@@ -176,10 +176,23 @@ sub updateboard {
       if ($beer =~ /(20[123][0-9])/) {
         $year = $1;
       }
-      my $sql = "INSERT INTO BREWS " .
-        "(Name, BrewType, SubType, BrewStyle, Alc, ProducerLocation, Year) " .
-        "VALUES (?, 'Beer', ?, ?, ?, ?, ?)";
-      $brew_id = db::insertrow($c, $sql, $beer, $short_style, $style, $alc, $prod_id, $year);
+      # Fill Country/Region from the producer when missing on the brew.
+      my ($brew_country, $brew_region) =
+        brews::brew_country_region($c, "", "", $prod_id);
+      my @fields = qw(Name BrewType SubType BrewStyle Alc ProducerLocation Year);
+      my @values = ($beer, 'Beer', $short_style, $style, $alc, $prod_id, $year);
+      if ($brew_country ne "") {
+        push @fields, "Country";
+        push @values, $brew_country;
+      }
+      if ($brew_region ne "") {
+        push @fields, "Region";
+        push @values, $brew_region;
+      }
+      my $fieldlist = "(" . join( ", ", @fields ) . ")";
+      my $qlist     = "(" . join( ", ", ( "?" ) x @fields ) . ")";
+      my $sql = "INSERT INTO BREWS $fieldlist VALUES $qlist";
+      $brew_id = db::insertrow($c, $sql, @values);
       $inserted_brews++;
       print { $c->{log} } "updateboard: Inserted brew '$beer' by '$maker' (id $brew_id)\n";
     }
