@@ -148,6 +148,13 @@ sub updateboard {
     }
 
     # Tap is new or changed - ensure producer exists
+    # Normalize the scraper's country (e.g. "DK" -> "Denmark") so it can be
+    # stored on both the producer and the brew.
+    my $scraper_country = $e->{country} // "";
+    my $norm_country = "";
+    if ($scraper_country ne "" && $scraper_country ne "??") {
+      $norm_country = util::normalize_country($c, $scraper_country);
+    }
     my $prod_rec = db::findrecord($c, "LOCATIONS", "Name", $maker, "collate nocase");
     # Fall back to OfficialName for scrapers that use variant names
     if (!$prod_rec) {
@@ -156,10 +163,24 @@ sub updateboard {
     my $prod_id;
     if ($prod_rec) {
       $prod_id = $prod_rec->{Id};
+      # Update producer country when missing and we have one from the scraper.
+      if (($prod_rec->{Country} // "") eq "" && $norm_country ne "") {
+        db::execute($c, "UPDATE LOCATIONS SET Country = ? WHERE Id = ?",
+          $norm_country, $prod_id);
+        print { $c->{log} } "updateboard: Updated producer '$maker' country to '$norm_country'\n";
+      }
     } else {
-      # Insert new producer
-      my $sql = "INSERT INTO LOCATIONS (Name, LocType, LocSubType) VALUES (?, 'Producer', 'Beer')";
-      $prod_id = db::insertrow($c, $sql, $maker);
+      # Insert new producer, with country when the scraper provided one.
+      my @locfields = qw(Name LocType LocSubType);
+      my @locvalues = ($maker, 'Producer', 'Beer');
+      if ($norm_country ne "") {
+        push @locfields, "Country";
+        push @locvalues, $norm_country;
+      }
+      my $loclist = "(" . join( ", ", @locfields ) . ")";
+      my $lqlist  = "(" . join( ", ", ( "?" ) x @locfields ) . ")";
+      my $sql = "INSERT INTO LOCATIONS $loclist VALUES $lqlist";
+      $prod_id = db::insertrow($c, $sql, @locvalues);
       $inserted_producers++;
       print { $c->{log} } "updateboard: Inserted producer '$maker' (id $prod_id)\n";
     }
@@ -177,8 +198,10 @@ sub updateboard {
         $year = $1;
       }
       # Fill Country/Region from the producer when missing on the brew.
+      # The scraper's country takes precedence for the brew; region still
+      # comes from the producer (only when countries match).
       my ($brew_country, $brew_region) =
-        brews::brew_country_region($c, "", "", $prod_id);
+        brews::brew_country_region($c, $norm_country, "", $prod_id);
       my @fields = qw(Name BrewType SubType BrewStyle Alc ProducerLocation Year);
       my @values = ($beer, 'Beer', $short_style, $style, $alc, $prod_id, $year);
       if ($brew_country ne "") {
