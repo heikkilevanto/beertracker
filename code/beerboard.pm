@@ -535,7 +535,12 @@ sub prepare_beer_entry_data {
 
   my $country = $e->{'country'} || "";
   my $flag = styles::country_flag($e->{origin_country});
-  $dispmak = "$flag $dispmak" if ($flag && $dispmak);
+  # Show the country flag next to the maker name. When the maker name is
+  # skipped because it already appears in the beer name, still display the
+  # flag on its own so the country is not lost.
+  if ($flag) {
+    $dispmak = $dispmak ? "$flag $dispmak" : $flag;
+  }
   $dispmak_full = "$flag $dispmak_full" if ($flag && $dispmak_full);
 
   return {
