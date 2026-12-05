@@ -218,6 +218,33 @@ sub updateboard {
       $brew_id = db::insertrow($c, $sql, @values);
       $inserted_brews++;
       print { $c->{log} } "updateboard: Inserted brew '$beer' by '$maker' (id $brew_id)\n";
+    } else {
+      # Brew already exists - backfill Country/Region when missing.
+      my $brew_rec = db::getrecord($c, "BREWS", $brew_id);
+      my $cur_country = $brew_rec->{Country} // "";
+      my $cur_region  = $brew_rec->{Region}  // "";
+      my ($brew_country, $brew_region) =
+        brews::brew_country_region($c, $cur_country, $cur_region, $prod_id);
+      # Scraper country takes precedence for an existing brew with no country.
+      if ($cur_country eq "" && $norm_country ne "") {
+        $brew_country = $norm_country;
+      }
+      my @updates;
+      my @updvals;
+      if ($cur_country eq "" && $brew_country ne "") {
+        push @updates, "Country = ?";
+        push @updvals, $brew_country;
+      }
+      if ($cur_region eq "" && $brew_region ne "") {
+        push @updates, "Region = ?";
+        push @updvals, $brew_region;
+      }
+      if (@updates) {
+        push @updvals, $brew_id;
+        my $sql = "UPDATE BREWS SET " . join( ", ", @updates ) . " WHERE Id = ?";
+        db::execute($c, $sql, @updvals);
+        print { $c->{log} } "updateboard: Updated brew '$beer' (id $brew_id) country='$brew_country' region='$brew_region'\n";
+      }
     }
     $e->{brew_id} = $brew_id;
     my ($sizes) = util::sizeprices($e->{sizePrice});
