@@ -481,8 +481,9 @@ sub postlocation {
     my $name = util::param($c, "Name");
     util::error ("A Location must have a name" )
       unless $name;
-    $id = db::updaterecord($c, "LOCATIONS", $id,  "");
+    db::updaterecord($c, "LOCATIONS", $id,  "");
   }
+  $c->{redirect_url} = "$c->{url}?o=Location&e=$id";
   return $id;
 } # postlocation
 
