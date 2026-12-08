@@ -9,6 +9,7 @@ use strict;
 use warnings;
 use feature 'unicode_strings';
 use utf8;  # Source code and string literals are utf-8
+use URI::Escape qw(uri_escape_utf8);
 
 
 our @ratings = ( "Zero", "Undrinkable", "Unpleasant", "Could be better",  # zero should not be used!
@@ -101,13 +102,24 @@ sub commentline {
 
 
 ################################################################################
+# Link to the ratings section of a brew or location edit form.
+################################################################################
+
+sub rating_edit_url {
+  my ($c, $op, $id) = @_;
+  return "" unless defined $id && $id ne "";
+  return "$c->{url}?o=$op&e=" . uri_escape_utf8($id) . "#ratings";
+} # rating_edit_url
+
+################################################################################
 # Produce a simple string with ratings. One rating: (6). Two or three:
 # (4, 7). More: (3-6.5-8) showing min, average, max. Each number keeps its
-# rating colour. Comment count is shown as bullets.
+# rating colour. Comment count is shown as bullets. If a link URL is given,
+# the whole rating summary (including bullets) becomes a link.
 ################################################################################
 
 sub avgratings {
-  my ($c, $cnt, $avg, $com, $ratings) = @_ ;
+  my ($c, $cnt, $avg, $com, $ratings, $linkurl) = @_ ;
   my $s = "";
   my @list = sort { $a <=> $b } map { 0 + $_ }
              grep { defined $_ && $_ ne "" } split /,/, ($ratings // "");
@@ -150,6 +162,9 @@ sub avgratings {
     while ( $n-- ) {
       $s .= "•";
     }
+  }
+  if ( $linkurl && $s ne "" ) {
+    $s = "<a href='$linkurl'><span>$s</span></a>";
   }
   return $s;
 }

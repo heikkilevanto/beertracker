@@ -200,7 +200,7 @@ sub render_timeline {
                 marker => styles::seasonal_marker($r->{Tags}),
                 ratings => ($r->{IsGeneric} ? "" : comments::avgratings($c,
                     $r->{rating_count}, $r->{average_rating}, $r->{comment_count},
-                    $r->{rating_list})),
+                    $r->{rating_list}, comments::rating_edit_url($c, "Brew", $r->{Brew}))),
                 prodflag => styles::country_flag($r->{origin_country}),
                 color => "#$bg",
                 fg    => fg_for($c, $bg),
@@ -465,7 +465,8 @@ sub _render_tap_detail_row {
     my $style_disp = styles::brewstyledisplay($c, $r->{BrewType}, $r->{SubType},
         "tap:$tap '" . ($r->{BrewName} // "") . "'", $r->{Tags});
     my $ratings = $r->{IsGeneric} ? "" : comments::avgratings($c,
-        $r->{rating_count}, $r->{average_rating}, $r->{comment_count}, $r->{rating_list});
+        $r->{rating_count}, $r->{average_rating}, $r->{comment_count}, $r->{rating_list},
+        comments::rating_edit_url($c, "Brew", $r->{Brew}));
     my $prodname = $r->{prod_shortname} || $r->{ProducerName};
     my $prodflag = styles::country_flag($r->{origin_country});
     $prodname = "$prodflag $prodname" if ($prodflag && $prodname);

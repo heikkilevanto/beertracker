@@ -416,8 +416,15 @@ sub top_rated_glasses {
       # Combined rating: glass number + brew avg (if multiple ratings)
       my $rating_disp = "<b class='$class'>" . sprintf("%.0f", $glass_avg) . "</b>";
       if ($row->{rating_count} && $row->{rating_count} > 1) {
+        my $linkop = "Location";
+        my $linkid = $row->{Location};
+        if ($row->{Brew}) {
+          $linkop = "Brew";
+          $linkid = $row->{Brew};
+        }
         $rating_disp .= " " . comments::avgratings($c, $row->{rating_count},
-          $row->{average_rating}, $row->{comment_count}, $row->{rating_list});
+          $row->{average_rating}, $row->{comment_count}, $row->{rating_list},
+          comments::rating_edit_url($c, $linkop, $linkid));
       }
       $html .= "<td align=center>$rating_disp</td>";
 

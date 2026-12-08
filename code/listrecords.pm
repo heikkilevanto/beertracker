@@ -1058,6 +1058,7 @@ sub listrecords {
   my $gap_column = $opt->{gap_column};
   my $norecmessage = $opt->{norecmessage};
   my $sql_limit    = $opt->{sql_limit};
+  my $wrapper_id   = $opt->{wrapper_id};
 
   my $showall = 0;
   if ($sql_limit) {
@@ -1070,7 +1071,7 @@ sub listrecords {
     else { @paramarr = ($params); }
   }
   my $cache_key = join("\x1e", "listrecords", $c->{username}, $sql_param, $where, @paramarr, $c->{mobile},
-                       "lim" . ($showall ? "all" : ($sql_limit || "")));
+                       "lim" . ($showall ? "all" : ($sql_limit || "")), ($wrapper_id // ""));
   # Note, the key does not cover all possible combinations, but seems to be
   # enough for the current use cases.
   my $cached = cache::get($c, $cache_key);
@@ -1127,7 +1128,8 @@ sub listrecords {
   $s .= "<!-- listrecords: $sql -->\n";
 
   # Header bar — always rendered, two lines
-  $s .= "<div class='lr-wrapper' data-lr-wrapper data-initial-pagesize='$maxrecords'>\n";
+  my $wrapper_id_attr = $wrapper_id ? " id='$wrapper_id'" : "";
+  $s .= "<div class='lr-wrapper'$wrapper_id_attr data-lr-wrapper data-initial-pagesize='$maxrecords'>\n";
   $s .= _render_toolbar($c, {
     title       => $title,
     maxrecords  => $maxrecords,

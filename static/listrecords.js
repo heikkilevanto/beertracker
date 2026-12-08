@@ -653,3 +653,14 @@ function autoFilterTable(col, token) {
     }
   }, true);
 }
+
+// When arriving via a #ratings anchor, make sure that list is not compact
+// (headers shown) and bring it into view.
+function lr_revealHash() {
+  if (location.hash !== '#ratings') return;
+  const el = document.getElementById('ratings');
+  if (!el) return;
+  el.classList.remove('lr-compact');
+  el.scrollIntoView();
+}
+document.addEventListener('DOMContentLoaded', lr_revealHash);

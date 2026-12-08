@@ -350,6 +350,7 @@ sub editlocation {
           no_new_link => 1,
           maxrecords => 5,
           allbutton => 1,
+          wrapper_id => "ratings",
           norecmessage => "No direct comments",
       });
       # Other comments that mention the location (any other comment type)

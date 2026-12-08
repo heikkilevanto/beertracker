@@ -321,7 +321,8 @@ sub numbersline {
   my $ba = $rec->{ba} || "";
   $html .= util::unit($ba,"/\x{2080}\x{2080}");
   if ( ! $rec->{generic} ) {  # No ratings or comments on generics like Beer,Mixed or House Red Wine
-    $html .= comments::avgratings($c, $rec->{rating_count}, $rec->{average_rating}, $rec->{comment_count}, $rec->{rating_list});
+    $html .= comments::avgratings($c, $rec->{rating_count}, $rec->{average_rating}, $rec->{comment_count}, $rec->{rating_list},
+        comments::rating_edit_url($c, "Brew", $rec->{brewid}));
   }
   if ( $rec->{note} ) {
     $html .= " (<i>$rec->{note}</i>)";

@@ -425,6 +425,7 @@ sub editbrew {
 
           hide_headers_default => 1,
           no_new_link => 1,
+          wrapper_id => "ratings",
           norecmessage => "No comments for $p->{Name}",
       });
       print "</div>\n";

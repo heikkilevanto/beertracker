@@ -553,6 +553,7 @@ sub prepare_beer_entry_data {
     dispbeer => $dispbeer,
     dispbeer_short => $dispbeer_short,
     country => $country,
+    brew_id => $e->{brew_id},
     rating_count => $e->{rating_count},
     average_rating => $e->{average_rating},
     comment_count => $e->{comment_count},
@@ -667,7 +668,8 @@ sub render_beer_row {
   print "<span style='font-size: x-small;'>($processed_data->{country})</span> " if ($processed_data->{country});
   print $style_link;
   if ( $processed_data->{average_rating} ) {
-    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list});
+    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list},
+      comments::rating_edit_url($c, "Brew", $processed_data->{brew_id}));
   }
   print "</td>\n";
   print "</tr>\n";
@@ -722,7 +724,8 @@ sub render_beer_row {
         . "<span style='font-size: x-small; display:none;'>, since $abs$kegcount</span>";
   }
   if ( $processed_data->{average_rating} ) {
-    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list});
+    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list},
+      comments::rating_edit_url($c, "Brew", $processed_data->{brew_id}));
   }
   # The options follow the keg's current state, even in the "as of" view, since
   # the POST acts on the live tap_beers row (close sets Gone, reopen clears it).
