@@ -101,23 +101,48 @@ sub commentline {
 
 
 ################################################################################
-# Produce a simple string with average ratings. Something like (6.5/2) 3•
+# Produce a simple string with ratings. One rating: (6). Two or three:
+# (4, 7). More: (3-6.5-8) showing min, average, max. Each number keeps its
+# rating colour. Comment count is shown as bullets.
 ################################################################################
 
 sub avgratings {
-  my ($c, $cnt, $avg, $com) = @_ ;
+  my ($c, $cnt, $avg, $com, $ratings) = @_ ;
   my $s = "";
-  if ( $avg ) {
-    $s .= "(" ;
-    if ( $cnt > 1) {
-      $s .= sprintf("<b class='%s'>%2.1f</b>", get_rating_class($avg), $avg);
-      $s .= "<span style='font-size: xx-small;'>";
-      $s .= "/$cnt" . "</span>" ;
+  my @list = sort { $a <=> $b } map { 0 + $_ }
+             grep { defined $_ && $_ ne "" } split /,/, ($ratings // "");
+  if ( @list ) {
+    $s .= "(";
+    if ( @list == 1 ) {
+      my $v = int($list[0]);
+      $s .= sprintf("<b class='%s'>%d</b>", get_rating_class($v), $v);
+    } elsif ( @list <= 3 ) {
+      $s .= join("/", map {
+        my $v = int($_);
+        sprintf("<b class='%s'>%d</b>", get_rating_class($v), $v);
+      } @list);
     } else {
-      $avg = int($avg);
-      $s .= sprintf("<b class='%s'>%d</b>", get_rating_class($avg), $avg);
+      my $min = int($list[0]);
+      my $max = int($list[-1]);
+      my $av = $avg;
+      if ( !defined $av || $av eq "" ) {
+        $av = 0;
+        foreach my $v (@list) {
+          $av += $v;
+        }
+        $av = $av / scalar(@list);
+      }
+      $s .= sprintf("<small><b class='%s'>%d</b></small>", get_rating_class($min), $min);
+      $s .= "-";
+      $s .= sprintf("<b class='%s'>%2.1f</b>", get_rating_class($av), $av);
+      $s .= "-";
+      $s .= sprintf("<small><b class='%s'>%d</b></small>", get_rating_class($max), $max);
     }
     $s .= ") ";
+  } elsif ( $avg ) {
+    # Fallback when only a count and average are available.
+    my $v = int($avg);
+    $s .= sprintf("(<b class='%s'>%d</b>) ", get_rating_class($v), $v);
   }
   if ( $com ) { # TODO - Maybe a log scale would be better
     my $n = $com;

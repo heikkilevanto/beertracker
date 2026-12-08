@@ -60,7 +60,7 @@ sub listlocations {
         THEN '[' || locations.LocSubType || ']'
         ELSE ''
       END AS "LocType_A_cont",
-      COALESCE(r.rating_count, 0) || ';' || COALESCE(r.rating_average, '') || ';' || COALESCE(r.comment_count, 0) AS "Ratings_as=Stats",
+      COALESCE(r.rating_count, 0) || ';' || COALESCE(r.rating_average, '') || ';' || COALESCE(r.comment_count, 0) || ';' || COALESCE(r.rating_list, '') AS "Ratings_as=Stats",
       (SELECT Id || ':' || Filename FROM photos WHERE Location = locations.Id ORDER BY Ts DESC LIMIT 1) AS "Photo_R2_noheader_nofilter",
       '' AS TR1,
       locations.lat || ' ' || locations.lon AS "Geo",
@@ -79,7 +79,8 @@ sub listlocations {
         l.id,
         count(merged.Rating)   AS rating_count,
         avg(merged.Rating)     AS rating_average,
-        count(merged.Comment)  AS comment_count
+        count(merged.Comment)  AS comment_count,
+        group_concat(merged.Rating) AS rating_list
       FROM locations l
       LEFT JOIN (
         SELECT g.Location AS loc_id, c.Rating, c.Comment
@@ -171,7 +172,7 @@ sub producerbrews {
         brews.BrewType || ', ' || brews.SubType AS "Type_A_cont",
         brews.Tags AS xTags,
         COALESCE(NULLIF(brews.Country,''), ploc.Country) AS xCountry,
-        r.rating_count || ';' || r.average_rating || ';' || r.comment_count AS "Stats_A",
+        r.rating_count || ';' || r.average_rating || ';' || r.comment_count || ';' || r.rating_list AS "Stats_A",
         strftime('%Y-%m-%d %w ', max(glasses.Timestamp), '-06:00') ||
           strftime('%H:%M', max(glasses.Timestamp)) AS "Last",
         ploc.Name AS xProducer,

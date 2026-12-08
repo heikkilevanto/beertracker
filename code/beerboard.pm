@@ -335,7 +335,7 @@ sub load_beerlist_from_db {
         tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL,
         b.DefPrice, b.DefVol,
         tb.Unusual, tb.Gone,
-        ur.rating_count, ur.average_rating, ur.comment_count,
+        ur.rating_count, ur.average_rating, ur.comment_count, ur.rating_list,
         strftime('%Y-%m-%d', tb.FirstSeen) AS first_seen_date,
         strftime('%H:%M', tb.FirstSeen) AS first_seen_time,
         strftime('%s', tb.FirstSeen) AS first_seen_ts,
@@ -357,7 +357,7 @@ sub load_beerlist_from_db {
       JOIN brews b ON tb.Brew = b.Id
       LEFT JOIN locations pl ON b.ProducerLocation = pl.Id
       LEFT JOIN (
-        SELECT brew, rating_count, average_rating, comment_count
+        SELECT brew, rating_count, average_rating, comment_count, rating_list
         FROM brew_ratings WHERE Username = ?
       ) ur ON ur.Brew = tb.Brew
       LEFT JOIN (
@@ -391,7 +391,7 @@ sub load_beerlist_from_db {
         tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL,
         b.DefPrice, b.DefVol,
         tb.Unusual, tb.Gone,
-        ur.rating_count, ur.average_rating, ur.comment_count,
+        ur.rating_count, ur.average_rating, ur.comment_count, ur.rating_list,
         strftime('%Y-%m-%d', tb.FirstSeen) AS first_seen_date,
         strftime('%H:%M', tb.FirstSeen) AS first_seen_time,
         strftime('%s', tb.FirstSeen) AS first_seen_ts,
@@ -414,7 +414,7 @@ sub load_beerlist_from_db {
         JOIN brews b ON ct.Brew = b.Id
         LEFT JOIN locations pl ON b.ProducerLocation = pl.Id
         LEFT JOIN (
-          SELECT brew, rating_count, average_rating, comment_count
+          SELECT brew, rating_count, average_rating, comment_count, rating_list
           FROM brew_ratings WHERE Username = ?
         ) ur ON ur.Brew = ct.Brew
         LEFT JOIN (
@@ -471,6 +471,7 @@ sub load_beerlist_from_db {
       rating_count => $row->{rating_count},
       average_rating => $row->{average_rating},
       comment_count => $row->{comment_count},
+      rating_list => $row->{rating_list},
       first_seen_date => $row->{first_seen_date},
       first_seen_time => $row->{first_seen_time},
       first_seen_ts => $row->{first_seen_ts},
@@ -555,6 +556,7 @@ sub prepare_beer_entry_data {
     rating_count => $e->{rating_count},
     average_rating => $e->{average_rating},
     comment_count => $e->{comment_count},
+    rating_list => $e->{rating_list},
     first_seen_date => $e->{first_seen_date},
     first_seen_time => $e->{first_seen_time},
     first_seen_ts => $e->{first_seen_ts},
@@ -665,7 +667,7 @@ sub render_beer_row {
   print "<span style='font-size: x-small;'>($processed_data->{country})</span> " if ($processed_data->{country});
   print $style_link;
   if ( $processed_data->{average_rating} ) {
-    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count});
+    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list});
   }
   print "</td>\n";
   print "</tr>\n";
@@ -720,7 +722,7 @@ sub render_beer_row {
         . "<span style='font-size: x-small; display:none;'>, since $abs$kegcount</span>";
   }
   if ( $processed_data->{average_rating} ) {
-    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count});
+    print " " . comments::avgratings($c, $processed_data->{rating_count}, $processed_data->{average_rating}, $processed_data->{comment_count}, $processed_data->{rating_list});
   }
   # The options follow the keg's current state, even in the "as of" view, since
   # the POST acts on the live tap_beers row (close sets Gone, reopen clears it).

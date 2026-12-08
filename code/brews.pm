@@ -53,7 +53,7 @@ sub listbrews {
       brews.Id AS "Id_A_link=Brew",
       brews.Name AS "Name_A_cont",
       brews.BrewType || ', ' || brews.SubType AS "Type_A_cont",
-      r.rating_count || ';' || r.average_rating || ';' || r.comment_count AS "Stats_as=Stats",
+      r.rating_count || ';' || r.average_rating || ';' || r.comment_count || ';' || r.rating_list AS "Stats_as=Stats",
       brews.Tags AS "Tags_A",
       COALESCE(NULLIF(brews.Country,''), ploc.Country) AS xCountry,
       (SELECT Id || ':' || Filename FROM photos WHERE Brew = brews.Id ORDER BY Ts DESC LIMIT 1)
@@ -228,7 +228,7 @@ sub brewdeduplist {
         brews.Id AS "Id_A_link=Brew",
         brews.Name,
         '?' AS Sim,
-        r.rating_count || ';' || r.average_rating || ';' || r.comment_count AS Stats,
+        r.rating_count || ';' || r.average_rating || ';' || r.comment_count || ';' || r.rating_list AS Stats,
         brews.Alc AS Alc,
         brews.BrewType || ', ' || brews.Subtype AS "Type_A",
         brews.Tags AS xTags,
@@ -536,12 +536,13 @@ sub selectbrew {
         GROUP_CONCAT(DISTINCT SeenLocations.Name) AS SeenAt,
         br.rating_count,
         br.average_rating,
-        br.comment_count
+        br.comment_count,
+        br.rating_list
       FROM BREWS
       LEFT JOIN GLASSES ON GLASSES.Brew = BREWS.ID
       LEFT JOIN LOCATIONS ON LOCATIONS.Id = BREWS.ProducerLocation
       LEFT JOIN LOCATIONS AS SeenLocations ON SeenLocations.Id = GLASSES.Location
-      LEFT JOIN (SELECT brew, rating_count, average_rating, comment_count
+      LEFT JOIN (SELECT brew, rating_count, average_rating, comment_count, rating_list
                  FROM brew_ratings WHERE Username = ?) br ON br.brew = BREWS.Id
       WHERE (BREWS.Discontinued IS NULL OR BREWS.Discontinued = '')
       GROUP BY BREWS.id
@@ -550,7 +551,7 @@ sub selectbrew {
     my $list_sth = db::query($c, $sql, $c->{username});
 
     $opts = "";
-    while ( my ($id, $bt, $su, $na, $generic, $pr, $alc, $defprice, $defvol, $tags, $seenat, $rating_count, $average_rating, $comment_count )  = $list_sth->fetchrow_array ) {
+    while ( my ($id, $bt, $su, $na, $generic, $pr, $alc, $defprice, $defvol, $tags, $seenat, $rating_count, $average_rating, $comment_count, $rating_list )  = $list_sth->fetchrow_array ) {
       my $disp = "";
       if ($pr && $na !~ /\Q$pr\E/ ) {
         $disp .= "<i><span style='font-size: x-small;'>$pr:</span></i> ";
@@ -565,7 +566,7 @@ sub selectbrew {
       }
       $disp .= $style_html;
       $disp .= "&nbsp;(Gen)" if $generic;
-      $disp .= " " . comments::avgratings($c, $rating_count, $average_rating, $comment_count) if (!$generic);
+      $disp .= " " . comments::avgratings($c, $rating_count, $average_rating, $comment_count, $rating_list) if (!$generic);
       $disp .= "</span>";
       $alc = $alc || "";
       $defprice = $defprice || "";

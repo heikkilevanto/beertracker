@@ -203,9 +203,9 @@ sub _fmt_alc {
 sub _fmt_stats {
   my ($ctx) = @_;
   my $v = $ctx->{v};
-  my ( $cnt, $avg, $com ) = split (";", $v);
+  my ( $cnt, $avg, $com, $ratings ) = split (";", $v);
   ${$ctx->{data_attrs}} .= " data-sort-key='$avg'" if ($avg);
-  $v = comments::avgratings($ctx->{c}, $cnt, $avg, $com);
+  $v = comments::avgratings($ctx->{c}, $cnt, $avg, $com, $ratings);
   if ($v) {
     if ($avg) {
       my $favg = sprintf("%.1f", $avg);

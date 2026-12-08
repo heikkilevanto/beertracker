@@ -312,6 +312,7 @@ sub top_rated_glasses {
                COALESCE(br.average_rating, lr.average_rating) AS average_rating,
                COALESCE(br.rating_count, lr.rating_count) AS rating_count,
                COALESCE(br.comment_count, lr.comment_count) AS comment_count,
+               COALESCE(br.rating_list, lr.rating_list) AS rating_list,
                l.Name AS LocName
         FROM (
           SELECT g.Id, g.Brew, g.Timestamp, g.Location,
@@ -366,7 +367,8 @@ sub top_rated_glasses {
           SELECT g2.Location,
                  AVG(c2.Rating) AS average_rating,
                  COUNT(c2.Rating) AS rating_count,
-                 COUNT(c2.Comment) AS comment_count
+                 COUNT(c2.Comment) AS comment_count,
+                 GROUP_CONCAT(c2.Rating) AS rating_list
           FROM glasses g2
           JOIN comments c2 ON c2.Glass = g2.Id AND c2.Rating IS NOT NULL
           WHERE g2.Username = ? AND g2.Brew IS NULL AND g2.Location IS NOT NULL
@@ -415,7 +417,7 @@ sub top_rated_glasses {
       my $rating_disp = "<b class='$class'>" . sprintf("%.0f", $glass_avg) . "</b>";
       if ($row->{rating_count} && $row->{rating_count} > 1) {
         $rating_disp .= " " . comments::avgratings($c, $row->{rating_count},
-          $row->{average_rating}, $row->{comment_count});
+          $row->{average_rating}, $row->{comment_count}, $row->{rating_list});
       }
       $html .= "<td align=center>$rating_disp</td>";
 

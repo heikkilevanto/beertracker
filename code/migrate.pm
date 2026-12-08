@@ -25,7 +25,7 @@ use File::Copy;
 # The runner executes entries with id > globals.db_version, in list order.
 ################################################################################
 
-our $CODE_DB_VERSION = 55;  # Bump this when you add migrations
+our $CODE_DB_VERSION = 56;  # Bump this when you add migrations
 
 # Note - the description should always start with the issue number, if known.
 # Note - the function names must reflect the DB version number!
@@ -35,6 +35,8 @@ our @MIGRATIONS = (
   [1, 'create globals table', \&mig_001_create_globals_table],
   # Issue 784 - free-form tags on brews, like persons and locations already have
   [55, 'Add Tags column to brews and seed xmas tags', \&mig_055_add_brews_tags],
+  # Add a rating_list column so displays can show individual or min/avg/max
+  [56, 'Add rating_list to brew_ratings view', \&mig_056_brew_ratings_list],
 );
 
 ################################################################################
@@ -189,6 +191,28 @@ sub mig_055_add_brews_tags {
   }
   print { $c->{log} } "migrate: tagged " . scalar(@ids) . " brews as xmas\n";
 } # mig_055_add_brews_tags
+
+# Recreate brew_ratings with a comma-separated list of the individual ratings,
+# so the display can show all values for 1-3 ratings and min/avg/max beyond.
+sub mig_056_brew_ratings_list {
+  my $c = shift;
+  db::execute($c, "DROP VIEW IF EXISTS brew_ratings");
+  db::execute($c, q{
+    create view brew_ratings as
+        select
+            g.Username,
+            g.brew,
+            count(g.brew) as glass_count,
+            count(case when c.rating is not null and c.rating != '' then 1 end) as rating_count,
+            avg(case when c.rating is not null and c.rating != '' then c.rating end) as average_rating,
+            count(case when c.comment is not null and c.comment != '' then 1 end) as comment_count,
+            group_concat(case when c.rating is not null and c.rating != '' then c.rating end) as rating_list
+        from glasses g
+        left join comments c on c.glass = g.id and c.CommentType = 'brew'
+        where g.brew is not null
+        group by g.Username, g.brew
+  });
+} # mig_056_brew_ratings_list
 
 
 

@@ -163,7 +163,7 @@ sub render_timeline {
                tb.FirstSeen, tb.Gone, tb.Unusual,
                pl.Name AS ProducerName, pl.ShortName AS prod_shortname,
                pl.Id AS ProducerId,
-               br.rating_count, br.average_rating, br.comment_count,
+               br.rating_count, br.average_rating, br.comment_count, br.rating_list,
                tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL
         FROM tap_beers tb
         LEFT JOIN brews b ON tb.Brew = b.Id
@@ -199,7 +199,8 @@ sub render_timeline {
                 emoji => styles::tag_emojis($r->{Tags}),
                 marker => styles::seasonal_marker($r->{Tags}),
                 ratings => ($r->{IsGeneric} ? "" : comments::avgratings($c,
-                    $r->{rating_count}, $r->{average_rating}, $r->{comment_count})),
+                    $r->{rating_count}, $r->{average_rating}, $r->{comment_count},
+                    $r->{rating_list})),
                 prodflag => styles::country_flag($r->{origin_country}),
                 color => "#$bg",
                 fg    => fg_for($c, $bg),
@@ -464,7 +465,7 @@ sub _render_tap_detail_row {
     my $style_disp = styles::brewstyledisplay($c, $r->{BrewType}, $r->{SubType},
         "tap:$tap '" . ($r->{BrewName} // "") . "'", $r->{Tags});
     my $ratings = $r->{IsGeneric} ? "" : comments::avgratings($c,
-        $r->{rating_count}, $r->{average_rating}, $r->{comment_count});
+        $r->{rating_count}, $r->{average_rating}, $r->{comment_count}, $r->{rating_list});
     my $prodname = $r->{prod_shortname} || $r->{ProducerName};
     my $prodflag = styles::country_flag($r->{origin_country});
     $prodname = "$prodflag $prodname" if ($prodflag && $prodname);
@@ -503,7 +504,7 @@ sub render_single_tap {
                tb.FirstSeen, tb.Gone, tb.Unusual,
                pl.Name AS ProducerName, pl.ShortName AS prod_shortname,
                pl.Id AS ProducerId,
-               br.rating_count, br.average_rating, br.comment_count,
+               br.rating_count, br.average_rating, br.comment_count, br.rating_list,
                tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL
         FROM tap_beers tb
         LEFT JOIN brews b ON tb.Brew = b.Id

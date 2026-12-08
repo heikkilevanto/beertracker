@@ -57,7 +57,8 @@ sub glassquery {
       (SELECT count(*) FROM photos WHERE photos.Glass = glasses.id) AS photocount,
       br.rating_count,
       br.average_rating,
-      br.comment_count
+      br.comment_count,
+      br.rating_list
     FROM glasses
     LEFT JOIN brews ON brews.id = glasses.brew
     LEFT JOIN locations ON locations.id = brews.producerlocation
@@ -320,7 +321,7 @@ sub numbersline {
   my $ba = $rec->{ba} || "";
   $html .= util::unit($ba,"/\x{2080}\x{2080}");
   if ( ! $rec->{generic} ) {  # No ratings or comments on generics like Beer,Mixed or House Red Wine
-    $html .= comments::avgratings($c, $rec->{rating_count}, $rec->{average_rating}, $rec->{comment_count});
+    $html .= comments::avgratings($c, $rec->{rating_count}, $rec->{average_rating}, $rec->{comment_count}, $rec->{rating_list});
   }
   if ( $rec->{note} ) {
     $html .= " (<i>$rec->{note}</i>)";
