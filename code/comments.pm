@@ -41,7 +41,10 @@ sub commentline {
   $s .= "<a href='$c->{url}?o=Comment&e=$cr->{Id}'>" .
           "<span style='font-size: xx-small'>[$cr->{Id}]</span></a>\n"
         if ( $cr->{Id} );
-  $s .= "<b>($cr->{Rating})</b> \n" if ( $cr->{Rating} );
+  if ( $cr->{Rating} ) {
+    my $r = int($cr->{Rating});
+    $s .= sprintf("<b class='%s'>(%d)</b> \n", get_rating_class($r), $r);
+  }
   my $people_data = $cr->{PeopleData} || "";
   if ($people_data) {
     my @items = split(/, /, $people_data);
