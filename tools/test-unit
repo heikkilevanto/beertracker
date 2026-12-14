@@ -444,6 +444,28 @@ sub test_comments_rating {
          "rating 2.7 rounds to 3 = rubbish");
   assert(comments::get_rating_class(3.5) eq "rating-bronze",
          "rating 3.5 rounds to 4 = bronze");
+
+  assert(comments::rating_bar_height(1) eq "0.3em", "count 1 = low bar");
+  assert(comments::rating_bar_height(2) eq "0.55em", "count 2 = mid bar");
+  assert(comments::rating_bar_height(3) eq "0.8em", "count 3 = high bar");
+  assert(comments::rating_bar_height(4) eq "0.8em", "count 4 = high bar");
+  assert(comments::rating_bar_height(5) eq "1em", "count 5 = full bar");
+
+  my $h = comments::rating_histogram([5, 6, 8]);
+  assert(index($h, "title='568'") >= 0, "histogram title is the plain rating list");
+  assert(index($h, "height:0.3em") >= 0, "histogram uses low bar for single counts");
+  my $gaps = () = $h =~ /rating-hist-zero/g;
+  assert($gaps == 1, "histogram trims leading/trailing zeros (only gap at 7)");
+
+  my $hmin = comments::rating_histogram([2, 9]);
+  my $gaps2 = () = $hmin =~ /rating-hist-zero/g;
+  assert($gaps2 == 6, "histogram spans lowest to highest rated value only");
+
+  my $same = comments::rating_histogram([8, 8, 8, 8]);
+  assert(index($same, "rating-gold") >= 0, "histogram colours bars by rating");
+  assert(index($same, "height:0.8em") >= 0, "four equal ratings = high bar");
+  my $gaps3 = () = $same =~ /rating-hist-zero/g;
+  assert($gaps3 == 0, "histogram with one value has no gaps");
 }
 
 # --- db.pm ---

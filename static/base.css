@@ -134,6 +134,19 @@ a span, a b, a i { color: #ffffff; } /* Put one of the tags inside a link, and i
 .rating-silver { color: #90EE90; } /* Light green, to stand out from white text */
 .rating-gold { color: #FFFF00; } /* Bright yellow */
 
+/* Compact rating histogram: slim bars sitting on the text baseline */
+.rating-hist { white-space: nowrap; }
+.rating-hist .rating-bar {
+  display: inline-block;
+  width: 6px;
+  margin-right: 1px;
+  background-color: currentColor;
+  border-radius: 1px;
+  vertical-align: baseline;
+}
+.rating-hist .rating-bar:last-child { margin-right: 0; }
+.rating-hist-zero { color: #555555; } /* Dim baseline tick for empty rating values */
+
 /* Utility classes */
 @media print {
     .no-print { display: none !important; }

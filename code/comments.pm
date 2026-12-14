@@ -28,6 +28,52 @@ sub get_rating_class {
 }
 
 ################################################################################
+# Bar height for a rating count (log-ish scale), in em so bars sit on the
+# text baseline and scale with the font.
+################################################################################
+sub rating_bar_height {
+  my $count = shift;
+  return "0.3em" if ( $count <= 1 );
+  return "0.55em" if ( $count == 2 );
+  return "0.8em" if ( $count <= 4 );
+  return "1em";
+} # rating_bar_height
+
+################################################################################
+# Compact histogram for 4+ ratings: one slim bar per rating value between the
+# lowest and highest rated value. Height encodes count, colour encodes the
+# rating value. Zero counts inside the range become a dim baseline tick.
+################################################################################
+sub rating_histogram {
+  my $list = shift; # arrayref of integer ratings
+  my @counts = (0) x 10;
+  foreach my $r (@$list) {
+    next if ( $r < 1 || $r > 9 );
+    $counts[$r]++;
+  }
+  my ( $min, $max );
+  for my $r (1 .. 9) {
+    next if ( !$counts[$r] );
+    $min = $r if ( !defined $min );
+    $max = $r;
+  }
+  return "" if ( !defined $min );
+
+  my $title = join("", map { $_ x $counts[$_] } 1 .. 9);
+  my $s = "<span class='rating-hist' title='$title'>";
+  for my $r ($min .. $max) {
+    if ( $counts[$r] ) {
+      $s .= sprintf("<span class='rating-bar %s' style='height:%s'></span>",
+                    get_rating_class($r), rating_bar_height($counts[$r]));
+    } else {
+      $s .= "<span class='rating-bar rating-hist-zero' style='height:0.15em'></span>";
+    }
+  }
+  $s .= "</span>";
+  return $s;
+} # rating_histogram
+
+################################################################################
 # Display a comment on a single line
 # $flags: 0/undef = no extra info
 #   letter string: d=date, t=time, l=location, b=brew, p=persons(no-op), y=type badge
@@ -115,10 +161,10 @@ sub rating_edit_url {
 } # rating_edit_url
 
 ################################################################################
-# Produce a simple string with ratings. One rating: (6). Two or three:
-# (4, 7). More: (3-6.5-8) showing min, average, max. Each number keeps its
-# rating colour. Comment count is shown as bullets. If a link URL is given,
-# the whole rating summary (including bullets) becomes a link.
+# Produce a simple string with ratings. One to three ratings: (778), no
+# separators. More: a compact bar histogram. Each value keeps its rating
+# colour. Comment count is shown as bullets. If a link URL is given, the whole
+# rating summary (including bullets) becomes a link.
 ################################################################################
 
 sub avgratings {
@@ -128,30 +174,13 @@ sub avgratings {
              grep { defined $_ && $_ ne "" } split /,/, ($ratings // "");
   if ( @list ) {
     $s .= "(";
-    if ( @list == 1 ) {
-      my $v = int($list[0]);
-      $s .= sprintf("<b class='%s'>%d</b>", get_rating_class($v), $v);
-    } elsif ( @list <= 3 ) {
-      $s .= join("/", map {
+    if ( @list <= 3 ) {
+      $s .= join("", map {
         my $v = int($_);
         sprintf("<b class='%s'>%d</b>", get_rating_class($v), $v);
       } @list);
     } else {
-      my $min = int($list[0]);
-      my $max = int($list[-1]);
-      my $av = $avg;
-      if ( !defined $av || $av eq "" ) {
-        $av = 0;
-        foreach my $v (@list) {
-          $av += $v;
-        }
-        $av = $av / scalar(@list);
-      }
-      $s .= sprintf("<small><b class='%s'>%d</b></small>", get_rating_class($min), $min);
-      $s .= "-";
-      $s .= sprintf("<b class='%s'>%2.1f</b>", get_rating_class($av), $av);
-      $s .= "-";
-      $s .= sprintf("<small><b class='%s'>%d</b></small>", get_rating_class($max), $max);
+      $s .= rating_histogram(\@list);
     }
     $s .= ") ";
   } elsif ( $avg ) {
