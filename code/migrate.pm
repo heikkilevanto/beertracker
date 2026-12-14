@@ -25,7 +25,7 @@ use File::Copy;
 # The runner executes entries with id > globals.db_version, in list order.
 ################################################################################
 
-our $CODE_DB_VERSION = 56;  # Bump this when you add migrations
+our $CODE_DB_VERSION = 57;  # Bump this when you add migrations
 
 # Note - the description should always start with the issue number, if known.
 # Note - the function names must reflect the DB version number!
@@ -37,6 +37,8 @@ our @MIGRATIONS = (
   [55, 'Add Tags column to brews and seed xmas tags', \&mig_055_add_brews_tags],
   # Add a rating_list column so displays can show individual or min/avg/max
   [56, 'Add rating_list to brew_ratings view', \&mig_056_brew_ratings_list],
+  # Brew-level comments created without a glass were missing from the ratings
+  [57, 'Include glass-less brew comments in brew_ratings view', \&mig_057_brew_ratings_glassless],
 );
 
 ################################################################################
@@ -213,6 +215,54 @@ sub mig_056_brew_ratings_list {
         group by g.Username, g.brew
   });
 } # mig_056_brew_ratings_list
+
+# Brew comments can be created without a glass (from the brew page). They were
+# never joined by the old view, so their ratings were missing from the summary.
+# Rebuild the view on a per-user/brew base that also includes such comments, and
+# aggregate both glass-attached and glass-less 'brew' comments.
+sub mig_057_brew_ratings_glassless {
+  my $c = shift;
+  db::execute($c, "DROP VIEW IF EXISTS brew_ratings");
+  db::execute($c, q{
+    create view brew_ratings as
+        select
+            b.Username,
+            b.brew,
+            b.glass_count,
+            count(case when m.Rating is not null and m.Rating != '' then 1 end) as rating_count,
+            avg(case when m.Rating is not null and m.Rating != '' then m.Rating end) as average_rating,
+            count(case when m.Comment is not null and m.Comment != '' then 1 end) as comment_count,
+            group_concat(case when m.Rating is not null and m.Rating != '' then m.Rating end) as rating_list
+        from (
+            select Username, brew, sum(glass_count) as glass_count
+            from (
+                select Username, brew, count(*) as glass_count
+                from glasses
+                where brew is not null
+                group by Username, brew
+                union all
+                select Username, Brew as brew, 0 as glass_count
+                from comments
+                where Glass is null and Brew is not null
+                  and CommentType = 'brew' and Username is not null
+            )
+            group by Username, brew
+        ) b
+        left join (
+            select g.Username as Username, g.brew as brew,
+                   c.Rating as Rating, c.Comment as Comment
+            from glasses g
+            join comments c on c.Glass = g.Id and c.CommentType = 'brew'
+            union all
+            select c.Username as Username, c.Brew as brew,
+                   c.Rating as Rating, c.Comment as Comment
+            from comments c
+            where c.Glass is null and c.Brew is not null
+              and c.CommentType = 'brew'
+        ) m on m.Username = b.Username and m.brew = b.brew
+        group by b.Username, b.brew
+  });
+} # mig_057_brew_ratings_glassless
 
 
 
