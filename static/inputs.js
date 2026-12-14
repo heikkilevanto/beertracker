@@ -941,7 +941,20 @@ document.addEventListener('click', function(e) {
 function dimPage() {
   document.body.classList.add('page-submitting');
 }
-document.addEventListener('submit', dimPage);
+// True when the click/submit will not unload this document (new tab/window),
+// because then the dim would never be cleared.
+function opensElsewhere(el, event) {
+  var target = el.getAttribute('target') || '';
+  if (target && target !== '_self') return true;
+  if (event && event.type === 'click' &&
+      (event.button !== 0 || event.ctrlKey || event.metaKey ||
+       event.shiftKey || event.altKey)) return true;
+  return false;
+}
+document.addEventListener('submit', function (e) {
+  if (opensElsewhere(e.target, e)) return;
+  dimPage();
+});
 document.addEventListener('click', function (e) {
   var a = e.target.closest('a[href]');
   if (!a) return;
@@ -950,6 +963,11 @@ document.addEventListener('click', function (e) {
   if (href.indexOf('#') === 0 || href.indexOf('javascript:') === 0 ||
       href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) return;
   if (a.getAttribute('onclick')) return;
+  if (opensElsewhere(a, e)) return;
   dimPage();
+});
+// Clear a stale dim when the page is restored from the back/forward cache
+window.addEventListener('pageshow', function () {
+  document.body.classList.remove('page-submitting');
 });
 
