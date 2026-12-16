@@ -77,6 +77,38 @@ sub update_taps {
 } # update_taps
 
 ################################################################################
+# Mark active kegs as Unusual at locations that have not been scraped recently
+# Locations with a scraper whose latest scrape marker is older than $days
+# (or missing) are considered stale, so their leftover active kegs should not
+# skew keg age statistics. Returns the number of rows marked.
+################################################################################
+
+sub mark_unscraped_taps_unusual {
+  my $c = shift;
+  my $days = shift || 45;
+
+  my $sql = q{
+    UPDATE tap_beers SET Unusual = 1
+    WHERE Gone IS NULL
+      AND Brew IS NOT NULL
+      AND COALESCE(Unusual, 0) = 0
+      AND Location IN (
+        SELECT l.Id
+        FROM locations l
+        LEFT JOIN tap_beers m
+          ON m.Location = l.Id
+         AND m.Tap IS NULL AND m.Brew IS NULL AND m.Gone IS NULL
+        WHERE l.Scraper IS NOT NULL AND l.Scraper != ''
+        GROUP BY l.Id
+        HAVING MAX(m.LastSeen) IS NULL OR MAX(m.LastSeen) <= datetime('now', ?)
+      )
+  };
+  my $rows = db::execute($c, $sql, "-$days days");
+  print { $c->{log} } "taps: marked $rows active kegs Unusual at locations not scraped in $days days\n" if ($rows);
+  return $rows;
+} # mark_unscraped_taps_unusual
+
+################################################################################
 # Render the tap action form (shared between beer board and tap history)
 # $tap_beers_id: the tap_beers row Id
 # $locname: location name (for redirect back)

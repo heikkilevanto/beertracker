@@ -36,6 +36,7 @@ require "./code/db.pm";
 require "./code/util.pm";
 require "./code/dateutil.pm";
 require "./code/styles.pm";
+require "./code/brews.pm";
 require "./code/taps.pm";
 require "./code/scrapeboard.pm";
 
@@ -84,10 +85,28 @@ print "scrapeall starting at $starttime\n";
 # Determine which locations to scrape
 ################################################################################
 my @locations;
+my $scrape_days = 45;
 if ($loc_arg) {
   @locations = ($loc_arg);
 } else {
-  @locations = scrapeboard::get_scraper_locations($c, 45);
+  @locations = scrapeboard::get_scraper_locations($c, $scrape_days);
+}
+
+################################################################################
+# Mark leftover active kegs Unusual at locations not scraped recently
+################################################################################
+unless ($loc_arg) {
+  eval {
+    $c->{dbh}->do("BEGIN TRANSACTION");
+    taps::mark_unscraped_taps_unusual($c, $scrape_days);
+    $c->{dbh}->do("COMMIT");
+  };
+  if ($@) {
+    my $err = $@;
+    eval { $c->{dbh}->do("ROLLBACK") };
+    print { $log } localtime->hms . " ERROR marking stale kegs unusual: $err\n";
+    print          localtime->hms . " ERROR marking stale kegs unusual: $err\n";
+  }
 }
 
 ################################################################################
