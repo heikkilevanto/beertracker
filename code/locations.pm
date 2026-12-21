@@ -144,6 +144,8 @@ sub locationvisits {
       maxrecords => 5,
       allbutton => 1,
       hide_headers_default => 1,
+      collapsible => 1,
+      start_hidden => 1,
       no_new_link => 1,
       norecmessage => "No visits",
   });
@@ -197,18 +199,14 @@ sub locationdeduplist {
   my $c = shift; # context
   my $loc = shift;
   print "<!-- locationdeduplist -->\n";
-  print "<div onclick='toggleElement(this.nextElementSibling);'>";
-  print "<b>Deduplicate</b><br/>\n";
-  print "</div>\n";
-  print "<div style='display: none;'>\n";
-  print "<form method='POST' accept-charset='UTF-8' class='no-print' >\n";
-  print "Mark locations that are duplicates of <b>[$loc->{Id}] $loc->{Name}</b> ";
-  print "and click here: \n";
-  print "<input type=submit name=submit value='Deduplicate' />\n";
-  print "<input type=hidden name='o' value='$c->{op}' />\n";
-  print "<input type=hidden name='e' value='$c->{edit}' />\n";
-  print "<input type=hidden name='dedup' value='1' />\n";
-  print "<br/>\n";
+  my $preamble = "<form method='POST' accept-charset='UTF-8' class='no-print'>\n"
+      . "Mark locations that are duplicates of <b>[$loc->{Id}] $loc->{Name}</b> "
+      . "and click here: \n"
+      . "<input type=submit name=submit value='Deduplicate' />\n"
+      . "<input type=hidden name='o' value='$c->{op}' />\n"
+      . "<input type=hidden name='e' value='$c->{edit}' />\n"
+      . "<input type=hidden name='dedup' value='1' />\n"
+      . "<br/>\n";
   my $extra = {};
   $extra->{lat} = $loc->{Lat};
   $extra->{lon} = $loc->{Lon};
@@ -228,10 +226,10 @@ sub locationdeduplist {
       LEFT JOIN glasses ON glasses.Location = locations.Id
       GROUP BY locations.Id ORDER BY "Last_C2" DESC},
       { where => "Id_A <> ?", extraparams => $extra, params => $loc->{Id},
-        browsersortcol => "Sim", title => "Similar locations",
+        browsersortcol => "Sim", title => "Deduplicate",
+        collapsible => 1, start_hidden => 1, no_count => 1,
+        preamble => $preamble, postamble => "</form>\n",
         norecmessage => "No similar locations" });
-  print "</form>\n";
-  print "</div>\n";
   print "<!-- locationdeduplist end -->\n";
 
   print "<hr/>\n";

@@ -531,6 +531,21 @@ sub test_location_edit {
   if ( !defined $id ) { skipmsg("Location list has no ids to edit"); return; }
   my ($status, $headers, $body) = req("GET", "$BASE_URL?o=Location&e=$id");
   assert_page_ok($status, $body, "Location edit", "Editing Location");
+  assert(scalar($body =~ /class='lr-wrapper lr-collapsible lr-collapsed'[^>]*>.*?<b>Visits<\/b>/s),
+         "Location edit visits list starts collapsed");
+  if ( $body =~ /<!-- locationdeduplist -->(.*?)<!-- locationdeduplist end -->/s ) {
+    my $dedup = $1;
+    if ( $dedup =~ /<table class='listrecords'/ ) {
+      assert(scalar($dedup =~ /class='lr-wrapper lr-collapsible lr-collapsed'/),
+             "Location edit dedup list starts collapsed");
+      assert(scalar($dedup !~ /onclick='toggleElement/),
+             "Location edit dedup list has no old toggle");
+      assert(scalar($dedup =~ /<span class='lr-headline' onclick='lr_togglelist\(this\)'><b>Deduplicate<\/b><\/span>/),
+             "Location edit dedup headline has no count");
+      assert(scalar($dedup =~ /<form method='POST'.*?<table class='listrecords'/s),
+             "Location edit dedup form wraps the listrecords table");
+    }
+  }
 } # test_location_edit
 
 sub test_person_edit {
