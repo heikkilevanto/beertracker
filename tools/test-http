@@ -495,6 +495,35 @@ sub test_brew_edit {
     assert(scalar($body =~ /Id_A_link=Full_noheader_nofilter/), "Brew edit lists its glasses via listrecords");
     assert(scalar($body =~ /<table class='listrecords'/), "Brew edit glasses list has the listrecords table");
   }
+  if ( $body =~ /<!-- listbrewglasses -->(.*?)<!-- listbrewglasses end -->/s ) {
+    my $glasses = $1;
+    assert(scalar($glasses !~ /lr-compact/), "Brew edit glasses headers stay visible");
+    assert(scalar($glasses =~ /class='lr-btn lr-all'/), "Brew edit glasses list has All button");
+  }
+  if ( $body =~ /<!-- listbrewprices -->(.*?)<!-- listbrewglasses -->/s ) {
+    my $prices = $1;
+    if ( $prices =~ /<table class='listrecords'/ ) {
+      assert(scalar($prices =~ /class='lr-wrapper lr-collapsible lr-collapsed'/),
+             "Brew edit prices list starts collapsed");
+      assert(scalar($prices !~ /onclick='toggleElement/),
+             "Brew edit prices list has no old toggle");
+      assert(scalar($prices !~ /lr-compact/), "Brew edit prices headers stay visible");
+      assert(scalar($prices =~ /class='lr-btn lr-all'/), "Brew edit prices list has All button");
+    }
+  }
+  if ( $body =~ /<!-- brewdeduplist -->(.*?)<!-- brewdeduplist end -->/s ) {
+    my $dedup = $1;
+    if ( $dedup =~ /<table class='listrecords'/ ) {
+      assert(scalar($dedup =~ /class='lr-wrapper lr-collapsible lr-collapsed'/),
+             "Brew edit dedup list starts collapsed");
+      assert(scalar($dedup !~ /onclick='toggleElement/),
+             "Brew edit dedup list has no old toggle");
+      assert(scalar($dedup =~ /<span class='lr-headline' onclick='lr_togglelist\(this\)'><b>Deduplicate<\/b><\/span>/),
+             "Brew edit dedup headline has no count");
+      assert(scalar($dedup =~ /<form method='POST'.*?<table class='listrecords'/s),
+             "Brew edit dedup form wraps the listrecords table");
+    }
+  }
 } # test_brew_edit
 
 sub test_location_edit {

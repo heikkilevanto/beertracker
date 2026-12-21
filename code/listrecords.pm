@@ -977,14 +977,19 @@ sub _render_toolbar {
   my $allbutton = $opt->{allbutton};
   my $collapsible = $opt->{collapsible};
   my $empty = $opt->{empty};
+  my $no_count = $opt->{no_count};
 
   my $headline;
-  if ($collapsible && $empty && !length $title) {
+  if ($collapsible && $empty && !length $title && !$no_count) {
     $headline = "<b>No records</b>";
   } else {
     my $headline_title = $title;
     $headline_title = "records" if ($collapsible && !length $headline_title);
-    $headline = "<span class='lr-count'>0</span>&nbsp;<b>$headline_title</b>";
+    if ($no_count) {
+      $headline = "<b>$headline_title</b>";
+    } else {
+      $headline = "<span class='lr-count'>0</span>&nbsp;<b>$headline_title</b>";
+    }
   }
   if ($collapsible) {
     $headline = "<span class='lr-headline' onclick='lr_togglelist(this)'>$headline</span>";
@@ -1072,6 +1077,7 @@ sub listrecords {
   my $initial_filter = $opt->{initial_filter} || {};
   my $no_new_link    = $opt->{no_new_link}    || 0;
   my $hide_headers_default = $opt->{hide_headers_default} || 0;
+  my $show_headers      = $opt->{show_headers}      || 0;
   my $allbutton    = $opt->{allbutton}    || 0;
   my $gap_column = $opt->{gap_column};
   my $norecmessage = $opt->{norecmessage};
@@ -1079,6 +1085,9 @@ sub listrecords {
   my $wrapper_id   = $opt->{wrapper_id};
   my $collapsible  = $opt->{collapsible}  || 0;
   my $start_hidden = $opt->{start_hidden} || 0;
+  my $preamble     = $opt->{preamble};
+  my $postamble    = $opt->{postamble};
+  my $no_count     = $opt->{no_count}     || 0;
   $collapsible = 1 if $start_hidden;
 
   my $showall = 0;
@@ -1091,9 +1100,12 @@ sub listrecords {
     if (ref $params eq 'ARRAY') { @paramarr = @$params; }
     else { @paramarr = ($params); }
   }
+  my $compact = ($hide_headers_default || $allbutton) && !$show_headers;
   my $cache_key = join("\x1e", "listrecords", $c->{username}, $sql_param, $where, @paramarr, $c->{mobile},
                        "lim" . ($showall ? "all" : ($sql_limit || "")), ($wrapper_id // ""),
-                       "col" . ($collapsible ? 1 : 0), "hid" . ($start_hidden ? 1 : 0));
+                       "col" . ($collapsible ? 1 : 0), "hid" . ($start_hidden ? 1 : 0),
+                       "pre" . ($preamble // ""), "post" . ($postamble // ""),
+                       "nocnt" . ($no_count ? 1 : 0), "cmp" . ($compact ? 1 : 0));
   # Note, the key does not cover all possible combinations, but seems to be
   # enough for the current use cases.
   my $cached = cache::get($c, $cache_key);
@@ -1167,10 +1179,14 @@ sub listrecords {
     allbutton   => $allbutton,
     collapsible => $collapsible,
     empty       => $empty,
+    no_count    => $no_count,
   });
   $s .= _render_help_popup();
-  if ($hide_headers_default || $allbutton) {
+  if ($compact) {
     $s .= "<script>(function(w){w.classList.add('lr-compact');})(document.currentScript.parentElement);<\/script>\n";
+  }
+  if (defined $preamble) {
+    $s .= $preamble;
   }
 
   my $geotable = "";
@@ -1295,6 +1311,9 @@ sub listrecords {
     $s .= "  Showing first $sql_limit records (most recent first).\n";
     $s .= "  <a href='$url?o=$op&showall=1'><span>Show all</span></a>\n";
     $s .= "</div>\n";
+  }
+  if (defined $postamble) {
+    $s .= $postamble;
   }
   $s .= "</div>\n";
   $s .= "<!-- listrecords: table body done -->\n";

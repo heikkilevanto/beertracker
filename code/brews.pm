@@ -117,20 +117,16 @@ sub listbrewprices {
     $def_summary = " (def: " . util::unit($brew->{DefVol},"c") . "at " . util::unit($brew->{DefPrice},",-") . ")";
   }
 
-  print "<div onclick='toggleElement(this.nextElementSibling);'>";
-  print "Latest prices for <b>$brew->{Name}</b>$def_summary <br/>\n";
-  print "</div>\n";
-
-  print "<div style='overflow-x: auto;'>\n";
   print listrecords::listrecords($c, $sql, {
       params => [$brew->{Id}, $c->{username}],
-      title => "prices",
+      title => "prices$def_summary",
       maxrecords => 5,
       no_new_link => 1,
       allbutton => 1,
-      hide_headers_default => 1,
+      show_headers => 1,
+      collapsible => 1,
+      start_hidden => 1,
   });
-  print "</div>\n";
 
   print "<!-- listbrewprices end -->\n";
   print "<hr/>\n";
@@ -187,7 +183,7 @@ sub listbrewglasses {
       maxrecords => 5,
       no_new_link => 1,
       allbutton => 1,
-      hide_headers_default => 1,
+      show_headers => 1,
       collapsible => 1,
       start_hidden => 1,
       norecmessage => "Not a single glass",
@@ -204,18 +200,14 @@ sub brewdeduplist {
   my $c = shift; # context
   my $brew = shift;
   print "<!-- brewdeduplist -->\n";
-  print "<div onclick='toggleElement(this.nextElementSibling);'>";
-  print "<b>Deduplicate</b><br/>\n";
-  print "</div>\n";
-  print "<div style='display: none;'>\n";
-  print "<form method='POST' accept-charset='UTF-8' class='no-print' >\n";
-  print "Mark brews that are duplicates of [$brew->{Id}] $brew->{Name} ";
-  print "and click here: \n";
-  print "<input type=submit name=submit value='Deduplicate' />\n";
-  print "<input type=hidden name='o' value='$c->{op}' />\n";
-  print "<input type=hidden name='e' value='$c->{edit}' />\n";
-  print "<input type=hidden name='dedup' value='1' />\n";
-  print "<br/>\n";
+  my $preamble = "<form method='POST' accept-charset='UTF-8' class='no-print'>\n"
+      . "Mark brews that are duplicates of [$brew->{Id}] $brew->{Name} "
+      . "and click here: \n"
+      . "<input type=submit name=submit value='Deduplicate' />\n"
+      . "<input type=hidden name='o' value='$c->{op}' />\n"
+      . "<input type=hidden name='e' value='$c->{edit}' />\n"
+      . "<input type=hidden name='dedup' value='1' />\n"
+      . "<br/>\n";
   my $extra = {};
   $extra->{refname} = $brew->{Name};
   print listrecords::listrecords($c,
@@ -247,10 +239,10 @@ sub brewdeduplist {
       GROUP BY brews.id, users.Username ORDER BY "Last" DESC},
       { where => qq{"Id_A_link=Brew" <> ? AND xUsername = ?},
         params => [$brew->{Id}, $c->{username}], extraparams => $extra,
-        browsersortcol => "Sim", title => "Similar brews",
+        browsersortcol => "Sim", title => "Deduplicate",
+        collapsible => 1, start_hidden => 1, no_count => 1,
+        preamble => $preamble, postamble => "</form>\n",
         norecmessage => "No similar brews" });
-  print "</form>\n";
-  print "</div>\n";
   print "<!-- brewdeduplist end -->\n";
   print "<hr/>\n";
 } # brewdeduplist

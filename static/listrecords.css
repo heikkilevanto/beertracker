@@ -19,12 +19,9 @@ tbody[data-lr-fs] > tr[data-first] > td { white-space: nowrap; }
   content: '▾'; color: #aaa; margin-right: 3px; font-size: 0.8em;
 }
 .lr-collapsed .lr-headline::before { content: '▸'; }
+.lr-collapsed > :not(.lr-bar),
 .lr-collapsed .lr-actions,
-.lr-collapsed .lr-page-nav-div,
-.lr-collapsed table.listrecords,
-.lr-collapsed [data-lr-agg],
-.lr-collapsed .lr-truncated,
-.lr-collapsed .lr-help-popup { display: none !important; }
+.lr-collapsed .lr-page-nav-div { display: none !important; }
 .lr-help-popup {
   position: fixed; z-index: 2000; left: 50%; top: 50%;
   transform: translate(-50%, -50%);

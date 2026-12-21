@@ -999,6 +999,13 @@ sub test_lr_toolbar {
     assert($h =~ m{<b>No records</b>} && $h !~ /lr-count/,
            "toolbar empty untitled collapsible shows No records");
   }
+  {
+    my $h = listrecords::_render_toolbar($c,
+        { %$base, collapsible => 1, no_count => 1, title => "Deduplicate" });
+    assert($h =~ m{<span class='lr-headline' onclick='lr_togglelist\(this\)'><b>Deduplicate</b></span>},
+           "toolbar no_count headline shows only the title");
+    assert($h !~ /lr-count/, "toolbar no_count omits the count");
+  }
 } # test_lr_toolbar
 
 sub test_lr_fielddef {
