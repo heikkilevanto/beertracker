@@ -482,9 +482,14 @@ sub test_brew_edit {
   my ($status, $headers, $body) = req("GET", "$BASE_URL?o=Brew&e=$id");
   assert_page_ok($status, $body, "Brew edit", "Editing Brew");
 
-  # Issue #768: "When and where" renders the brew's glasses through
-  # listrecords (5 most recent by default), the per-year summaries are gone.
-  assert(scalar($body =~ /When and where:/), "Brew edit has the 'When and where' section");
+  # Issue #768: the brew's glasses render through listrecords (5 most recent
+  # by default), now as a collapsible list that starts hidden behind its
+  # "N glasses" headline.
+  assert(scalar($body =~ /class='lr-wrapper lr-collapsible lr-collapsed'/),
+         "Brew edit glasses list starts collapsed");
+  assert(scalar($body =~ /<span class='lr-headline' onclick='lr_togglelist\(this\)'>/),
+         "Brew edit glasses headline toggles the list");
+  assert(scalar($body =~ /<b>glasses<\/b>/), "Brew edit glasses headline says glasses");
   assert(scalar($body !~ /times in <b>\d{4}/), "Brew edit has no per-year glass summaries");
   if ( $body !~ /Not a single glass/ ) {
     assert(scalar($body =~ /Id_A_link=Full_noheader_nofilter/), "Brew edit lists its glasses via listrecords");

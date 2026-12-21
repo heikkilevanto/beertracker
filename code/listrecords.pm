@@ -975,11 +975,28 @@ sub _render_toolbar {
   my $maxrecords = $opt->{maxrecords};
   my $no_new_link = $opt->{no_new_link};
   my $allbutton = $opt->{allbutton};
+  my $collapsible = $opt->{collapsible};
+  my $empty = $opt->{empty};
+
+  my $headline;
+  if ($collapsible && $empty && !length $title) {
+    $headline = "<b>No records</b>";
+  } else {
+    my $headline_title = $title;
+    $headline_title = "records" if ($collapsible && !length $headline_title);
+    $headline = "<span class='lr-count'>0</span>&nbsp;<b>$headline_title</b>";
+  }
+  if ($collapsible) {
+    $headline = "<span class='lr-headline' onclick='lr_togglelist(this)'>$headline</span>";
+  } else {
+    $headline = "<span class='lr-headline'>$headline</span>";
+  }
 
   my $s = "";
   $s .= "<div class='lr-bar' style='display:flex; flex-direction:column; gap:2px;'>\n";
   $s .= "  <div style='display:flex; align-items:center; gap:4px;'>\n";
-  $s .= "    <span class='lr-count'>0</span>&nbsp;<b>$title</b>\n";
+  $s .= "    $headline\n";
+  $s .= "    <span class='lr-actions' style='display:flex; align-items:center; gap:4px;'>\n";
   if ( $title !~ /^Photos/i && !$no_new_link ) {
     $s .= "    <a href=\"$url?o=$op&e=new\"\n";
     $s .= "       class='lr-btn'><span>New</span></a>\n";
@@ -992,6 +1009,7 @@ sub _render_toolbar {
   }
   $s .= "    <span class='lr-btn lr-help' onclick='lr_showhelp()'\n";
   $s .= "          style='display:inline-block; width:1.6em; text-align:center'>?</span>\n";
+  $s .= "    </span>\n";
   $s .= "  </div>\n";
   $s .= "  <div class='lr-page-nav-div' style='display:flex; align-items:center; flex-wrap:wrap; gap:8px;'>\n";
   $s .= "    Showing <select class='lr-size-select' onchange='lr_changesize(this)'>\n";
@@ -1059,6 +1077,9 @@ sub listrecords {
   my $norecmessage = $opt->{norecmessage};
   my $sql_limit    = $opt->{sql_limit};
   my $wrapper_id   = $opt->{wrapper_id};
+  my $collapsible  = $opt->{collapsible}  || 0;
+  my $start_hidden = $opt->{start_hidden} || 0;
+  $collapsible = 1 if $start_hidden;
 
   my $showall = 0;
   if ($sql_limit) {
@@ -1071,7 +1092,8 @@ sub listrecords {
     else { @paramarr = ($params); }
   }
   my $cache_key = join("\x1e", "listrecords", $c->{username}, $sql_param, $where, @paramarr, $c->{mobile},
-                       "lim" . ($showall ? "all" : ($sql_limit || "")), ($wrapper_id // ""));
+                       "lim" . ($showall ? "all" : ($sql_limit || "")), ($wrapper_id // ""),
+                       "col" . ($collapsible ? 1 : 0), "hid" . ($start_hidden ? 1 : 0));
   # Note, the key does not cover all possible combinations, but seems to be
   # enough for the current use cases.
   my $cached = cache::get($c, $cache_key);
@@ -1120,6 +1142,9 @@ sub listrecords {
       return "<i>" . util::htmlesc($norecmessage) . "</i>\n";
     }
   }
+  my @rec = @firstrec;
+  @rec = $list_sth->fetchrow_array unless @rec;
+  my $empty = @rec ? 0 : 1;
 
   my $url = $c->{url};
   my $op = $c->{op};
@@ -1129,12 +1154,19 @@ sub listrecords {
 
   # Header bar — always rendered, two lines
   my $wrapper_id_attr = $wrapper_id ? " id='$wrapper_id'" : "";
-  $s .= "<div class='lr-wrapper'$wrapper_id_attr data-lr-wrapper data-initial-pagesize='$maxrecords'>\n";
+  my $wrapper_class = "lr-wrapper";
+  if ($collapsible) {
+    $wrapper_class .= " lr-collapsible";
+    $wrapper_class .= " lr-collapsed" if $start_hidden;
+  }
+  $s .= "<div class='$wrapper_class'$wrapper_id_attr data-lr-wrapper data-initial-pagesize='$maxrecords'>\n";
   $s .= _render_toolbar($c, {
     title       => $title,
     maxrecords  => $maxrecords,
     no_new_link => $no_new_link,
     allbutton   => $allbutton,
+    collapsible => $collapsible,
+    empty       => $empty,
   });
   $s .= _render_help_popup();
   if ($hide_headers_default || $allbutton) {
@@ -1196,8 +1228,6 @@ sub listrecords {
   };
 
   my ($rowcount, $prev_gap) = (0, 0);
-  my @rec = @firstrec;
-  @rec = $list_sth->fetchrow_array unless @rec;
   while ( @rec ) {
     if ($sql_limit && !$showall && $rowcount >= $sql_limit) {
       # We fetched one extra row beyond the limit — mark truncated and stop
@@ -1258,7 +1288,7 @@ sub listrecords {
       $trunc_attr = "w.dataset.lrTruncated='$sql_limit';";
       $trunc_attr .= "w.dataset.lrMobile='1';" if ($c->{mobile});
     }
-    $s .= "<script>var w=document.querySelector('[data-lr-wrapper]');if(w){$trunc_attr var c=w.querySelector('.lr-count');if(c)c.textContent='$count_text';}</script>\n";
+    $s .= "<script>(function(){var w=document.currentScript.parentElement;if(w){$trunc_attr var c=w.querySelector('.lr-count');if(c)c.textContent='$count_text';}})();</script>\n";
   }
   if ($truncated) {
     $s .= "<div class='lr-truncated' style='padding:4px 0; color:#888'>\n";

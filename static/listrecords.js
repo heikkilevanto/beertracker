@@ -315,6 +315,12 @@ function lr_toggleheaders(el) {
   wrapper.classList.toggle('lr-compact');
 }
 
+function lr_togglelist(el) {
+  const wrapper = el.closest('[data-lr-wrapper]');
+  if (!wrapper) return;
+  wrapper.classList.toggle('lr-collapsed');
+}
+
 function lr_showClr(wrapper) {
   const clr = wrapper.querySelector('.lr-clr');
   if (clr) clr.style.display = '';

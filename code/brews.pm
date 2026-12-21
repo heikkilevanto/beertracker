@@ -154,9 +154,6 @@ sub listbrewglasses {
   my $c = shift; # context
   my $brew = shift;
   print "<!-- listbrewglasses -->\n";
-  print "<div onclick='toggleElement(this.nextElementSibling);'><br/>";
-  print "When and where: </div>\n";
-  print "<div style='overflow-x: auto; display:none'>\n";
   # One row per glass: comments are pulled with correlated subqueries, so a
   # glass with several comments does not appear more than once. All glasses
   # are fetched (no sql_limit) so client-side filtering sees the whole
@@ -186,14 +183,15 @@ sub listbrewglasses {
     ORDER BY g.Timestamp DESC};
   print listrecords::listrecords($c, $sql, {
       params => [$brew->{Id}, $c->{username}],
-      title => "Glasses",
+      title => "glasses",
       maxrecords => 5,
       no_new_link => 1,
       allbutton => 1,
       hide_headers_default => 1,
+      collapsible => 1,
+      start_hidden => 1,
       norecmessage => "Not a single glass",
   });
-  print "</div>\n";
   print "<!-- listbrewglasses end -->\n";
   print "<hr/>\n";
 

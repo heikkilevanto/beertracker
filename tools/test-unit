@@ -120,6 +120,7 @@ my @TESTS = (
   { name => "db_merge_fields",    sets => [qw(quick db)],        test => \&test_db_merge_fields },
   { name => "lr_suffixes",        sets => [qw(quick listrecords)], test => \&test_lr_suffixes },
   { name => "lr_helpers",         sets => [qw(quick listrecords)], test => \&test_lr_helpers },
+  { name => "lr_toolbar",         sets => [qw(quick listrecords)], test => \&test_lr_toolbar },
   { name => "lr_fielddef",        sets => [qw(quick listrecords)], test => \&test_lr_fielddef },
 );
 
@@ -963,6 +964,42 @@ sub test_lr_helpers {
     assert($tds eq "<td>a</td>\n", "photo_colspan no-op when not set");
   }
 } # test_lr_helpers
+
+sub test_lr_toolbar {
+  my $c = { url => "/beertracker", op => "Brew" };
+  my $base = { title => "Brews", maxrecords => 20, no_new_link => 0, allbutton => 0 };
+  {
+    my $h = listrecords::_render_toolbar($c, { %$base });
+    assert($h =~ m{<span class='lr-headline'><span class='lr-count'>0</span>&nbsp;<b>Brews</b></span>},
+           "toolbar plain headline has count and title");
+    assert($h !~ /lr_togglelist/, "toolbar plain headline not clickable");
+    assert($h =~ m{<span class='lr-actions'}, "toolbar buttons wrapped in lr-actions");
+  }
+  {
+    my $h = listrecords::_render_toolbar($c, { %$base, collapsible => 1 });
+    assert($h =~ m{<span class='lr-headline' onclick='lr_togglelist\(this\)'>},
+           "toolbar collapsible headline toggles list");
+    assert($h =~ m{<span class='lr-count'>0</span>&nbsp;<b>Brews</b>},
+           "toolbar collapsible keeps count and title");
+  }
+  {
+    my $h = listrecords::_render_toolbar($c,
+        { %$base, collapsible => 1, empty => 1, title => "glasses" });
+    assert($h =~ m{<span class='lr-count'>0</span>&nbsp;<b>glasses</b>},
+           "toolbar empty titled collapsible shows 0 glasses");
+  }
+  {
+    my $h = listrecords::_render_toolbar($c, { %$base, collapsible => 1, title => "" });
+    assert($h =~ m{<span class='lr-count'>0</span>&nbsp;<b>records</b>},
+           "toolbar untitled collapsible defaults to records");
+  }
+  {
+    my $h = listrecords::_render_toolbar($c,
+        { %$base, collapsible => 1, empty => 1, title => "" });
+    assert($h =~ m{<b>No records</b>} && $h !~ /lr-count/,
+           "toolbar empty untitled collapsible shows No records");
+  }
+} # test_lr_toolbar
 
 sub test_lr_fielddef {
   my $def;
