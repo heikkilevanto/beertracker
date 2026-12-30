@@ -457,10 +457,10 @@ sub _render_tap_detail_row {
     my $fs_day = substr($r->{FirstSeen}, 0, 10);
     my $ge_day = $ge ? substr($ge, 0, 10) : dateutil::eff_day_of($end_ref);
     my $dur = dateutil::day_diff($fs_day, $ge_day) + 1;  # inclusive of both ends
-    my $gone_disp = $ge ? substr($ge, 0, 16) : "still on";
+    my $gone_disp = $ge ? substr($ge, 0, 10) : "still on";
     my @prices = keg_prices($r);
     my $price = @prices ? join(" ", map { util::htmlesc($_) } @prices) : "";
-    my $unusual = $r->{Unusual} ? " <span style='color: #c44;'>Unusual</span>" : "";
+    my $unusual = $r->{Unusual} ? "<span style='color: #c44;'>Unusual</span>" : "";
 
     my $style_disp = styles::brewstyledisplay($c, $r->{BrewType}, $r->{SubType},
         "tap:$tap '" . ($r->{BrewName} // "") . "'", $r->{Tags});
@@ -483,12 +483,15 @@ sub _render_tap_detail_row {
     print "<td>$style_disp"
         . ($ratings ? "<br/><span style='font-size:x-small;'>$ratings</span>" : "")
         . "</td>";
-    print "<td>$beer$unusual</td>";
-    print "<td>" . util::htmlesc(substr($r->{FirstSeen}, 0, 16))
-        . " &ndash; " . util::htmlesc($gone_disp) . "</td>";
-    print "<td>$dur</td>";
+    print "<td>$beer" . ($unusual ? "<br/>$unusual" : "") . "</td>";
+    print "<td>" . util::htmlesc(substr($r->{FirstSeen}, 0, 10))
+        . "<br/>" . util::htmlesc($gone_disp) . "</td>";
+    my $gl = $r->{my_glasses} || 0;
+    print "<td>" . util::unit($dur, "days")
+        . ($gl ? "<br/>" . util::unit($gl, "gl") : "") . "</td>";
     print "<td>$price</td>";
     print "</tr>\n";
+    return ($dur, $r->{my_glasses} || 0);
 } # _render_tap_detail_row
 
 sub render_single_tap {
@@ -505,6 +508,10 @@ sub render_single_tap {
                pl.Name AS ProducerName, pl.ShortName AS prod_shortname,
                pl.Id AS ProducerId,
                br.rating_count, br.average_rating, br.comment_count, br.rating_list,
+               (SELECT COUNT(*) FROM glasses g
+                 WHERE g.Username = ? AND g.Brew = tb.Brew AND g.Location = ?
+                   AND datetime(g.Timestamp) >= datetime(tb.FirstSeen)
+                   AND (tb.Gone IS NULL OR datetime(g.Timestamp) <= datetime(tb.Gone))) AS my_glasses,
                tb.SizeS, tb.PriceS, tb.SizeM, tb.PriceM, tb.SizeL, tb.PriceL
         FROM tap_beers tb
         LEFT JOIN brews b ON tb.Brew = b.Id
@@ -513,7 +520,7 @@ sub render_single_tap {
         WHERE tb.Location = ? AND tb.Tap = ? AND tb.Brew IS NOT NULL
         ORDER BY tb.FirstSeen DESC
     });
-    $sth->execute($c->{username}, $loc_id, $tap);
+    $sth->execute($c->{username}, $loc_id, $c->{username}, $loc_id, $tap);
 
     print "<h1>Tap #$tap at " . util::htmlesc($locname) . "</h1>\n";
     print "<p><a href='$c->{url}?o=Taps&loc=" . uri_escape_utf8($locname)
@@ -522,18 +529,43 @@ sub render_single_tap {
 
     print "<table class='tap-detail'>\n";
     print "<thead><tr><th>Style</th><th>Beer</th><th>On &ndash; Off</th>"
-        . "<th>Days</th><th>Price</th></tr></thead>\n<tbody>\n";
+        . "<th>cnt</th><th>Price</th></tr></thead>\n<tbody>\n";
 
-    # Read the first row (most recent keg) and render it
-    my $first = $sth->fetchrow_hashref;
-    if ($first) {
-        _render_tap_detail_row($c, $first, $tap, $end_ref);
-    }
-    # Render remaining rows
+    my ($total_days, $total_glasses, $kegs) = (0, 0, 0);
+    my (%brews, @ratings);
     while (my $r = $sth->fetchrow_hashref) {
-        _render_tap_detail_row($c, $r, $tap, $end_ref);
+        my ($dur, $glasses) = _render_tap_detail_row($c, $r, $tap, $end_ref);
+        $total_days += $dur;
+        $total_glasses += $glasses;
+        $kegs++;
+        if (!$brews{$r->{Brew}}) {
+            $brews{$r->{Brew}} = 1;
+            foreach my $v (split /,/, ($r->{rating_list} // "")) {
+                $v =~ s/^\s+|\s+$//g;
+                push @ratings, 0 + $v if $v =~ /^\d+(?:\.\d+)?$/;
+            }
+        }
     }
-    print "</tbody></table>\n";
+    print "</tbody>\n";
+    if ($kegs) {
+        my $nbrews = scalar(keys %brews);
+        my $avg_days = sprintf("%.1f", $total_days / $kegs);
+        my $avg_rating = "";
+        if (@ratings) {
+            my $sum = 0;
+            $sum += $_ for @ratings;
+            my $nr = scalar(@ratings);
+            $avg_rating = "<br/>$nr rating" . ($nr == 1 ? "" : "s")
+                . " averaging " . sprintf("%.1f", $sum / $nr);
+        }
+        print "<tfoot><tr><td>$kegs keg" . ($kegs == 1 ? "" : "s") . "</td>"
+            . "<td>$nbrews brew" . ($nbrews == 1 ? "" : "s")
+            . "$avg_rating</td><td></td><td>" . util::unit($avg_days, "days")
+            . ($total_glasses ? "<br/>" . util::unit($total_glasses, "gl") : "")
+            . "</td>"
+            . "<td></td></tr></tfoot>\n";
+    }
+    print "</table>\n";
     $sth->finish;
 } # render_single_tap
 
