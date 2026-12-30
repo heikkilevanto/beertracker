@@ -114,7 +114,11 @@ sub beerboard {
 
     my $dispid = $id;
 
-    my $seenline = seenline($c, $e->{seen_count}, $e->{seen_min_date}, $e->{seen_max_date});
+    my @seenlines = grep { $_ } (
+      glassline($c, $e->{seen_count}, $e->{seen_min_date}, $e->{seen_max_date}, $ref_time),
+      kegline($c, $e->{keg_count}, $e->{keg_first_date}, $ref_time),
+    );
+    my $seenline = join("<br/>", @seenlines);
 
     render_beer_row($c, $e, $processed_data, $buttons_compact, $buttons_expanded, $beerstyle, $extraboard, $id, $dispid, $seenline, $locparam, $hiddenbuttons, $ref_time);
 
@@ -132,23 +136,42 @@ sub beerboard {
 # Small helpers
 ################################################################################
 
-# Helper to produce a "Seen" line (pure formatting, data comes from main SQL)
-sub seenline {
-  my $c = shift;
-  my ($count, $min_date, $max_date) = @_;
+# For older dates only show the year (e.g. "2016" instead of "2016-01-11").
+sub format_span_start {
+  my ($date, $ref_time) = @_;
+  return "" unless $date;
+  my $ref_year = (localtime($ref_time // time()))[5] + 1900;
+  my ($year) = $date =~ /^(\d{4})/;
+  return $year if ($year && $ref_year - $year > 3);
+  return $date;
+} # format_span_start
+
+# "400 glasses 2016 to today" (data comes from main SQL, glasses across all locations)
+sub glassline {
+  my ($c, $count, $min_date, $max_date, $ref_time) = @_;
   return "" unless $count;
-  my $times_word = "times";
-  $times_word = "time" if ($count == 1);
-  my $seenline = "Seen <b>$count</b> $times_word";
+  my $noun = ($count == 1) ? "glass" : "glasses";
+  my $line = "<b>$count</b> $noun";
   if ($min_date) {
-    my $display_date = $min_date;
+    $line .= " " . format_span_start($min_date, $ref_time);
     if ($count > 1 && $max_date) {
-      $display_date .= " to " . dateutil::reldate($max_date);
+      $line .= " to " . dateutil::reldate($max_date);
     }
-    $seenline .= " $display_date";
   }
-  return $seenline;
-} # seenline
+  return $line;
+} # glassline
+
+# "36 kegs since 2026-01-17" (kegs at this location; latest keg is still on)
+sub kegline {
+  my ($c, $count, $first_date, $ref_time) = @_;
+  return "" unless $count;
+  my $noun = ($count == 1) ? "keg" : "kegs";
+  my $line = "<b>$count</b> $noun";
+  if ($first_date) {
+    $line .= " since " . format_span_start($first_date, $ref_time);
+  }
+  return $line;
+} # kegline
 
 sub format_date_relative {
   my ($date_str, $time_str) = @_;
@@ -340,6 +363,12 @@ sub load_beerlist_from_db {
         strftime('%H:%M', tb.FirstSeen) AS first_seen_time,
         strftime('%s', tb.FirstSeen) AS first_seen_ts,
         ug.seen_count, ug.seen_min_date, ug.seen_max_date,
+        (SELECT count(*) FROM tap_beers h
+         WHERE h.Brew = tb.Brew AND h.Location = tb.Location
+           AND h.Tap IS NOT NULL) as keg_count,
+        (SELECT strftime('%Y-%m-%d', min(h.FirstSeen)) FROM tap_beers h
+         WHERE h.Brew = tb.Brew AND h.Location = tb.Location
+           AND h.Tap IS NOT NULL) as keg_first_date,
         (SELECT round(avg(julianday(h.Gone) - julianday(h.FirstSeen)), 1)
          FROM tap_beers h
          WHERE h.Brew = tb.Brew AND h.Location = tb.Location
@@ -396,6 +425,12 @@ sub load_beerlist_from_db {
         strftime('%H:%M', tb.FirstSeen) AS first_seen_time,
         strftime('%s', tb.FirstSeen) AS first_seen_ts,
         ug.seen_count, ug.seen_min_date, ug.seen_max_date,
+        (SELECT count(*) FROM tap_beers h
+         WHERE h.Brew = ct.Brew AND h.Location = ct.Location
+           AND h.Tap IS NOT NULL) as keg_count,
+        (SELECT strftime('%Y-%m-%d', min(h.FirstSeen)) FROM tap_beers h
+         WHERE h.Brew = ct.Brew AND h.Location = ct.Location
+           AND h.Tap IS NOT NULL) as keg_first_date,
         (SELECT round(avg(julianday(h.Gone) - julianday(h.FirstSeen)), 1)
          FROM tap_beers h
          WHERE h.Brew = ct.Brew AND h.Location = ct.Location
@@ -478,6 +513,8 @@ sub load_beerlist_from_db {
       seen_count => $row->{seen_count},
       seen_min_date => $row->{seen_min_date},
       seen_max_date => $row->{seen_max_date},
+      keg_count => $row->{keg_count},
+      keg_first_date => $row->{keg_first_date},
       details_link => $row->{details_link},
       brew_shortname => $row->{brew_shortname},
       maker_search_link => $row->{maker_search_link},
