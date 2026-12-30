@@ -88,13 +88,17 @@ function clearHighlights() {
   });
 }
 
-// Navigate to the timeline with the chosen location and day range.
+// Navigate to the chosen location, view, and (for the timeline) day range.
 function tapGoto() {
   var loc = document.getElementById("tap-loc").value;
-  var days = document.getElementById("tap-days").value;
-  var from = document.getElementById("tap-from").value;
-  document.location = "?o=Taps&loc=" + encodeURIComponent(loc)
-      + "&days=" + days + "&from=" + encodeURIComponent(from);
+  var url = "?o=Taps&loc=" + encodeURIComponent(loc);
+  var daysEl = document.getElementById("tap-days");
+  var fromEl = document.getElementById("tap-from");
+  var viewEl = document.getElementById("tap-view");
+  if (daysEl) url += "&days=" + daysEl.value;
+  if (fromEl) url += "&from=" + encodeURIComponent(fromEl.value);
+  if (viewEl) url += "&view=" + viewEl.value;
+  document.location = url;
 }
 
 // Click a date legend to anchor the timeline's first column on that date.

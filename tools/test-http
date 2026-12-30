@@ -231,6 +231,7 @@ my @TESTS = (
   { name => "full_ec",        sets => [qw(quick full glasses mainlist filters)],       test => \&test_full_ec },
   # Tap Timeline (o=Taps): GET-only smoke + content; no DB writes, so safe in 'quick'
   { name => "taps",          sets => [qw(quick taps taphistory)],                    test => \&test_taps },
+  { name => "taps_summary",  sets => [qw(quick taps taphistory)],                    test => \&test_taps_summary },
   { name => "taps_single",   sets => [qw(quick taps taphistory)],                    test => \&test_taps_single },
   # Heavy pages / tests that refetch the main list — not in 'quick'
   { name => "graph",         sets => [qw(graph glasses mainlist)],                    test => \&test_graph },
@@ -781,6 +782,13 @@ sub test_taps {
     assert(scalar($body =~ /<table class='timeline'/), "Taps timeline renders for $variant");
   }
 } # test_taps
+
+sub test_taps_summary {
+  my ($status, $headers, $body) = req("GET", "$BASE_URL?o=Taps&view=summary");
+  assert_page_ok($status, $body, "Taps view=summary", "Taps:");
+  assert(scalar($body =~ /<table class='tap-summary'/), "Taps summary table is rendered");
+  assert(scalar($body =~ /o=Taps[^"]*?view=summary/), "summary links carry view=summary");
+} # test_taps_summary
 
 sub test_taps_single {
   # Harvest a tap id from the default timeline, then drill into its detail view

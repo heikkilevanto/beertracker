@@ -80,3 +80,26 @@ table.tap-detail th, table.tap-detail td {
   border: 1px solid #888; padding: 2px 6px; font-size: .9em; text-align: left;
 }
 table.tap-detail th { font-weight: bold; }
+
+.tap-tabs { margin-left: auto; font-size: .9em; }
+.tap-tabs a { text-decoration: none; }
+.tap-tabs a span { color: #ddd; }
+.tap-tabs a.viewactive span { color: #FFD700; font-weight: bold; }
+
+.sum-overview { margin: .2em 0 .6em; font-size: .9em; }
+table.tap-summary { border-collapse: collapse; margin-top: .5em; }
+table.tap-summary th, table.tap-summary td {
+  border: 1px solid #888; padding: 2px 6px; font-size: .9em;
+  text-align: left; vertical-align: top;
+}
+table.tap-summary th { font-weight: bold; }
+table.tap-summary th.num, table.tap-summary td.num { text-align: right; }
+.sum-style {
+  display: inline-block; padding: 0 5px; border-radius: 3px;
+  margin: 1px 2px 1px 0; font-size: .85em; white-space: nowrap;
+}
+.sum-n { font-size: .8em; color: #aaa; }
+.sum-cur {
+  display: inline-block; padding: 0 5px; border-radius: 3px;
+  font-size: .9em; white-space: nowrap;
+}

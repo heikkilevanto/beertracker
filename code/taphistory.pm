@@ -56,6 +56,27 @@ sub eurofmt {
     return $p;
 } # eurofmt
 
+# Latest scrape timestamp for a location. The NULL/NULL marker row stores the
+# true last-scrape time in LastSeen (FirstSeen is frozen at the row's creation),
+# so read LastSeen; fall back to actual beer activity if no marker exists.
+sub latest_scrape {
+    my ($c, $loc_id) = @_;
+    my ($latest) = db::queryarray($c, q{
+        SELECT MAX(LastSeen) FROM tap_beers
+        WHERE Location = ? AND Tap IS NULL AND Brew IS NULL
+    }, $loc_id);
+    if (!$latest) {
+        ($latest) = db::queryarray($c, q{
+            SELECT MAX(ts) FROM (
+                SELECT FirstSeen AS ts FROM tap_beers WHERE Location = ?
+                UNION SELECT Gone FROM tap_beers
+                WHERE Location = ? AND Gone IS NOT NULL
+            )
+        }, $loc_id, $loc_id);
+    }
+    return $latest;
+} # latest_scrape
+
 # Collect the available prices of a tap_beers row, formatted via eurofmt.
 sub keg_prices {
     my ($r) = @_;
@@ -80,6 +101,9 @@ sub taphistory {
         $locparam = $scraper[0] if @scraper;
     }
     my $locrec = db::findrecord($c, "LOCATIONS", "Name", $locparam, "collate nocase");
+
+    my $view = "timeline";
+    $view = "summary" if util::param($c, "view") eq "summary";
 
     # From parameter: anchor day for the first (rightmost) column, default today
     my $from = util::param($c, "from");
@@ -111,7 +135,7 @@ sub taphistory {
     $days = 30 unless defined $days;
 
     if (!$locrec) {
-        render_selector_only($c, $locparam, $days, $from);
+        render_selector_only($c, $locparam, $days, $from, $view);
         return;
     }
 
@@ -121,11 +145,16 @@ sub taphistory {
     # Single-tap detail view
     my $tap = util::param($c, "tap");
     if (defined $tap && $tap =~ /^\d+$/) {
-        render_single_tap($c, $loc_id, $locname, $tap, $days, $from);
+        render_single_tap($c, $loc_id, $locname, $tap, $days, $from, $view);
         return;
     }
 
-    render_timeline($c, $loc_id, $locname, $days, $from);
+    if ($view eq "summary") {
+        render_summary($c, $loc_id, $locname, $days, $from, $view);
+        return;
+    }
+
+    render_timeline($c, $loc_id, $locname, $days, $from, $view);
 } # taphistory
 
 ################################################################################
@@ -133,7 +162,7 @@ sub taphistory {
 ################################################################################
 
 sub render_timeline {
-    my ($c, $loc_id, $locname, $days, $from) = @_;
+    my ($c, $loc_id, $locname, $days, $from, $view) = @_;
 
     # Reference "now" anchored on the chosen From day (first/rightmost column)
     my $end_ref = "$from 12:00:00";
@@ -254,23 +283,7 @@ sub render_timeline {
     }
     $sth->finish;
 
-    # Latest scrape timestamp (for staleness warning).
-    # The NULL/NULL marker row stores the true last-scrape time in LastSeen
-    # (FirstSeen is frozen at the row's creation), so read LastSeen; fall back
-    # to actual beer activity if no marker exists.
-    my ($latest_scrape) = db::queryarray($c, q{
-        SELECT MAX(LastSeen) FROM tap_beers
-        WHERE Location = ? AND Tap IS NULL AND Brew IS NULL
-    }, $loc_id);
-    if (!$latest_scrape) {
-        ($latest_scrape) = db::queryarray($c, q{
-            SELECT MAX(ts) FROM (
-                SELECT FirstSeen AS ts FROM tap_beers WHERE Location = ?
-                UNION SELECT Gone FROM tap_beers
-                WHERE Location = ? AND Gone IS NOT NULL
-            )
-        }, $loc_id, $loc_id);
-    }
+    my $latest_scrape = latest_scrape($c, $loc_id);
 
     # Staleness warning (above the table)
     my $warn_html = "";
@@ -285,7 +298,7 @@ sub render_timeline {
         }
     }
 
-    print render_controls($c, $locname, $days, $from);
+    print render_controls($c, $locname, $days, $from, $view);
     print "<div id='details'><span class='close' onclick='closeDetails()'>&#10005;</span>"
         . "<div id='details-body'></div></div>";
 
@@ -495,7 +508,7 @@ sub _render_tap_detail_row {
 } # _render_tap_detail_row
 
 sub render_single_tap {
-    my ($c, $loc_id, $locname, $tap, $days, $from) = @_;
+    my ($c, $loc_id, $locname, $tap, $days, $from, $view) = @_;
 
     my $end_ref = "$from 12:00:00";
 
@@ -522,10 +535,15 @@ sub render_single_tap {
     });
     $sth->execute($c->{username}, $loc_id, $c->{username}, $loc_id, $tap);
 
+    my $backtxt = "Back to timeline";
+    my $backurl = $c->{url} . "?o=Taps&loc=" . uri_escape_utf8($locname)
+        . "&amp;days=$days&amp;from=" . util::htmlesc($from);
+    if ($view eq "summary") {
+        $backtxt = "Back to summary";
+        $backurl .= "&amp;view=summary";
+    }
     print "<h1>Tap #$tap at " . util::htmlesc($locname) . "</h1>\n";
-    print "<p><a href='$c->{url}?o=Taps&loc=" . uri_escape_utf8($locname)
-        . "&amp;days=$days&amp;from=" . util::htmlesc($from)
-        . "'><span>&laquo; Back to timeline</span></a></p>\n";
+    print "<p><a href='$backurl'><span>&laquo; $backtxt</span></a></p>\n";
 
     print "<table class='tap-detail'>\n";
     print "<thead><tr><th>Style</th><th>Beer</th><th>On &ndash; Off</th>"
@@ -570,11 +588,220 @@ sub render_single_tap {
 } # render_single_tap
 
 ################################################################################
+# Summary view
+################################################################################
+
+sub plural {
+    my ($n, $word, $words) = @_;
+    $words = $word . "s" unless defined $words;
+    my $w = $word;
+    $w = $words if $n != 1;
+    return $n . " " . $w;
+} # plural
+
+sub style_chip {
+    my ($c, $st) = @_;
+    my $fg = fg_for($c, $st->{color});
+    return "<span class='sum-style' style='background-color:" . $st->{color}
+        . ";color:$fg'>" . util::htmlesc($st->{label})
+        . " <b>" . $st->{count} . "</b></span>";
+} # style_chip
+
+sub render_summary {
+    my ($c, $loc_id, $locname, $days, $from, $view) = @_;
+
+    my $today = strftime("%Y-%m-%d", localtime(time()));
+
+    my $sth = $c->{dbh}->prepare(q{
+        SELECT tb.Id, tb.Tap, tb.Brew, b.Name AS BrewName,
+               b.ShortName AS brew_shortname,
+               b.BrewType, b.SubType, b.Tags, b.IsGeneric,
+               tb.FirstSeen, tb.Gone,
+               br.rating_count, br.average_rating, br.rating_list,
+               (SELECT COUNT(*) FROM glasses g
+                 WHERE g.Username = ? AND g.Brew = tb.Brew AND g.Location = ?
+                   AND datetime(g.Timestamp) >= datetime(tb.FirstSeen)
+                   AND (tb.Gone IS NULL OR datetime(g.Timestamp) <= datetime(tb.Gone))
+               ) AS my_glasses
+        FROM tap_beers tb
+        LEFT JOIN brews b ON tb.Brew = b.Id
+        LEFT JOIN brew_ratings br ON br.brew = b.Id AND br.Username = ?
+        WHERE tb.Location = ? AND tb.Tap IS NOT NULL AND tb.Brew IS NOT NULL
+        ORDER BY tb.Tap, tb.FirstSeen
+    });
+    $sth->execute($c->{username}, $loc_id, $c->{username}, $loc_id);
+
+    my %taps;
+    my %all_styles;
+    my ($total_kegs, $total_glasses) = (0, 0);
+
+    while (my $r = $sth->fetchrow_hashref) {
+        my $tap = int($r->{Tap});
+        my $t = $taps{$tap};
+        if (!$t) {
+            $t = $taps{$tap} = {
+                kegs    => 0,
+                days    => 0,
+                glasses => 0,
+                brews   => {},
+                styles  => {},
+                ratings => {},
+                seen_bid => {},
+            };
+        }
+        my $bid = $r->{Brew};
+        my $ge = $r->{Gone};
+        my $fs_day = substr($r->{FirstSeen}, 0, 10);
+        my $ge_day = $today;
+        $ge_day = substr($ge, 0, 10) if $ge;
+        my $dur = dateutil::day_diff($fs_day, $ge_day) + 1;
+        my $gl = $r->{my_glasses} || 0;
+
+        $t->{kegs}++;
+        $t->{days} += $dur;
+        $t->{glasses} += $gl;
+        $t->{brews}{$bid} = 1;
+        $total_kegs++;
+        $total_glasses += $gl;
+
+        my $type = $r->{BrewType} || "";
+        my $sub = $r->{SubType} || "";
+        my $label = $sub || $type || "Unknown";
+        my $skey = lc($label);
+        my $color = "#" . styles::brewcolor($c, "$type,$sub");
+        unless ($t->{styles}{$skey}) {
+            $t->{styles}{$skey} = { label => $label, count => 0, color => $color };
+        }
+        $t->{styles}{$skey}->{count}++;
+        unless ($all_styles{$skey}) {
+            $all_styles{$skey} = { label => $label, count => 0, color => $color };
+        }
+        $all_styles{$skey}->{count}++;
+
+        if (!$ge) {
+            if (!$t->{current} || $r->{FirstSeen} gt $t->{current}{first}) {
+                my $name = $r->{brew_shortname} || $r->{BrewName} || "?";
+                $t->{current} = {
+                    name  => $name,
+                    first => $r->{FirstSeen},
+                    days  => $dur,
+                    color => $color,
+                    fg    => fg_for($c, $color),
+                };
+            }
+        }
+
+        unless ($t->{seen_bid}{$bid}) {
+            $t->{seen_bid}{$bid} = 1;
+            my @rv;
+            foreach my $v (split /,/, ($r->{rating_list} // "")) {
+                $v =~ s/^\s+|\s+$//g;
+                push @rv, 0 + $v if $v =~ /^\d+(?:\.\d+)?$/;
+            }
+            if (@rv) {
+                my $sum = 0;
+                $sum += $_ for @rv;
+                $t->{ratings}{$bid} = $sum / scalar(@rv);
+            } elsif (defined $r->{average_rating} && $r->{average_rating} ne "") {
+                $t->{ratings}{$bid} = $r->{average_rating} + 0;
+            }
+        }
+    }
+    $sth->finish;
+
+    print render_controls($c, $locname, $days, $from, $view);
+
+    my $ntaps = scalar(keys %taps);
+    my @gst = sort { $b->{count} <=> $a->{count} || $a->{label} cmp $b->{label} }
+        values %all_styles;
+    my $top = "";
+    if (@gst) {
+        $top = " &middot; most common: " . style_chip($c, $gst[0]);
+    }
+    print "<div class='sum-overview'><b>" . util::htmlesc($locname) . "</b>: "
+        . plural($ntaps, "tap") . " &middot; " . plural($total_kegs, "keg")
+        . " &middot; " . plural($total_glasses, "glass", "glasses") . " from taps"
+        . $top . "</div>\n";
+
+    my $mobile = 0;
+    $mobile = 1 if $c->{mobile};
+
+    print "<div class='overflow-auto'>\n<table class='tap-summary'>\n";
+    print "<thead><tr><th>Tap</th><th>Current</th>";
+    if ($mobile) {
+        print "<th class='num'>Kegs<br/>Beers</th>";
+    } else {
+        print "<th class='num'>Kegs</th><th class='num'>Beers</th>";
+    }
+    print "<th class='num'>Avg days</th><th class='num'>Rate<br/>Gl</th>"
+        . "<th>Top styles</th></tr></thead>\n<tbody>\n";
+
+    foreach my $tap (sort { $a <=> $b } keys %taps) {
+        my $t = $taps{$tap};
+        my $tapurl = $c->{url} . "?o=Taps&loc=" . uri_escape_utf8($locname)
+            . "&amp;days=$days&amp;from=" . util::htmlesc($from)
+            . "&amp;tap=$tap";
+        $tapurl .= "&amp;view=summary" if $view eq "summary";
+        print "<tr>";
+        print "<td><a href='$tapurl'><span>#$tap</span></a></td>";
+
+        my $cur = "&mdash;";
+        if ($t->{current}) {
+            my $full = $t->{current}{name};
+            my @words = split /\s+/, $full;
+            my $short = $words[0];
+            $cur = "<span class='sum-cur' style='background-color:" . $t->{current}{color}
+                . ";color:" . $t->{current}{fg} . "' title='" . util::htmlesc($full) . "'>"
+                . util::htmlesc($short) . "</span>"
+                . " <span class='sum-n'>(" . $t->{current}{days} . "d)</span>";
+        }
+        print "<td>$cur</td>";
+
+        my $nbrews = scalar(keys %{$t->{brews}});
+        if ($mobile) {
+            print "<td class='num'>" . $t->{kegs} . "<br/>" . $nbrews . "</td>";
+        } else {
+            print "<td class='num'>" . $t->{kegs} . "</td>";
+            print "<td class='num'>" . $nbrews . "</td>";
+        }
+
+        my $avgdays = sprintf("%.1f", $t->{days} / $t->{kegs});
+        print "<td class='num'>$avgdays</td>";
+
+        my $rat = "";
+        my $nr = scalar(keys %{$t->{ratings}});
+        if ($nr) {
+            my $sum = 0;
+            $sum += $_ for values %{$t->{ratings}};
+            my $avg = $sum / $nr;
+            my $rcls = comments::get_rating_class($avg);
+            $rat = "(" . sprintf("<b class='%s'>%.1f</b>", $rcls, $avg) . ")<br/>";
+        }
+        print "<td class='num'>" . $rat
+            . util::unit($t->{glasses}, "gl") . "</td>";
+
+        my @st = sort { $b->{count} <=> $a->{count} || $a->{label} cmp $b->{label} }
+            values %{$t->{styles}};
+        my @chips;
+        my $shown = 0;
+        foreach my $st (@st) {
+            last if $shown >= 3;
+            push @chips, style_chip($c, $st);
+            $shown++;
+        }
+        print "<td>" . join(" ", @chips) . "</td>";
+        print "</tr>\n";
+    }
+    print "</tbody></table>\n</div>\n";
+} # render_summary
+
+################################################################################
 # Controls / selector-only fallback
 ################################################################################
 
 sub render_controls {
-    my ($c, $locname, $days, $from) = @_;
+    my ($c, $locname, $days, $from, $view) = @_;
+    $view = "timeline" unless defined($view) && $view eq "summary";
     my @locs = scrapeboard::get_scraper_locations($c);
     my $sel = "<label>Taps: <select id='tap-loc' onchange='tapGoto()' "
         . "style='width:5.5em;'>\n";
@@ -583,24 +810,45 @@ sub render_controls {
         $sel .= "<option value='" . util::htmlesc($l) . "'$s>" . util::htmlesc($l) . "</option>\n";
     }
     $sel .= "</select></label>\n";
-    my $day = "<select id='tap-days' onchange='tapGoto()'>\n";
-    for my $k (qw(14d 30d 3m 6m 1y)) {
-        my $v = $PERIOD{$k};
-        my $s = ($v == $days) ? " selected" : "";
-        $day .= "<option value='$v'$s>$k</option>\n";
+
+    my $range = "";
+    if ($view ne "summary") {
+        my $day = "<select id='tap-days' onchange='tapGoto()'>\n";
+        for my $k (qw(14d 30d 3m 6m 1y)) {
+            my $v = $PERIOD{$k};
+            my $s = ($v == $days) ? " selected" : "";
+            $day .= "<option value='$v'$s>$k</option>\n";
+        }
+        $day .= "</select>\n";
+        my $fromf = "<label>From: <input type='text' id='tap-from' size='10' "
+            . "value='" . util::htmlesc($from) . "' onfocus='this.select();' "
+            . "onchange='tapGoto()' /></label>\n";
+        $range = $day . $fromf;
     }
-    $day .= "</select>\n";
-    my $fromf = "<label>From: <input type='text' id='tap-from' size='10' "
-        . "value='" . util::htmlesc($from) . "' onfocus='this.select();' "
-        . "onchange='tapGoto()' /></label>\n";
-    return "<br/>\n<div class='controls'>$sel$day$fromf</div>\n";
+
+    my $locq = "o=Taps&loc=" . uri_escape_utf8($locname);
+    my $rangeq = "&amp;days=$days&amp;from=" . util::htmlesc($from);
+    my $tl_url = $c->{url} . "?$locq$rangeq&amp;view=timeline";
+    my $sum_url = $c->{url} . "?$locq$rangeq&amp;view=summary";
+    my $tl_cls = "";
+    $tl_cls = " class='viewactive'" if $view eq "timeline";
+    my $sum_cls = "";
+    $sum_cls = " class='viewactive'" if $view eq "summary";
+    my $tabs = "<span class='tap-tabs'>"
+        . "<a href='$tl_url'$tl_cls><span>Timeline</span></a> "
+        . "<a href='$sum_url'$sum_cls><span>Summary</span></a>"
+        . "</span>\n";
+    my $hidden = "<input type='hidden' id='tap-view' value='$view' />\n";
+    return "<br/>\n<div class='controls'>$sel$range$tabs$hidden</div>\n";
 } # render_controls
 
 sub render_selector_only {
-    my ($c, $locparam, $days, $from) = @_;
-    print "<h1>Tap Timeline</h1>\n";
+    my ($c, $locparam, $days, $from, $view) = @_;
+    my $title = "Tap Timeline";
+    $title = "Tap Summary" if defined($view) && $view eq "summary";
+    print "<h1>$title</h1>\n";
     print "<p>No scraper location found. Choose a location:</p>\n";
-    print render_controls($c, $locparam || "", $days, $from);
+    print render_controls($c, $locparam || "", $days, $from, $view);
 } # render_selector_only
 
 1; # Return true for require
