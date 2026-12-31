@@ -286,13 +286,15 @@ sub nameline {
    $html .= "<a href='$c->{url}?o=$c->{op}&q=$style_url'>" .
      styles::brewstyledisplay($c, $rec->{brewtype}, $rec->{subtype}, "glass:$rec->{id} '" . ($rec->{brewname} // "") . "' $rec->{brewtype}/" . ($rec->{subtype} // ""), $rec->{tags}) .
      "</a> \n";
+  my $flag = styles::country_flag($rec->{origin_country});
   if ( $rec->{producer} ) {
-    my $flag = styles::country_flag($rec->{origin_country});
     my $producer = $flag ? "$flag $rec->{producer}" : $rec->{producer};
     $html .= "<a href='$c->{url}?o=Location&e=$rec->{prodid}' ><span><i>$producer:</i></span></a> ";
   }
   if ( $rec->{brewname} ) {
-    $html .= "<a href='$c->{url}?o=Brew&e=$rec->{brewid}' ><span><b>$rec->{brewname}</b></span></a> " ;
+    my $brewname = $rec->{brewname};
+    $brewname = "$flag $brewname" if (!$rec->{producer} && $flag);
+    $html .= "<a href='$c->{url}?o=Brew&e=$rec->{brewid}' ><span><b>$brewname</b></span></a> " ;
   } elsif ($locationid) {
     $html .= "<a href='$c->{url}?o=Location&e=$locationid' ><span><b>$locationname</b></span></a> " ;
   }

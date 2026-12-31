@@ -574,7 +574,8 @@ sub test_styles_flag {
   assert(styles::country_flag("United States") eq $us, "country_flag United States");
   assert(styles::country_flag("Denmark") eq "", "country_flag Denmark suppressed");
   assert(styles::country_flag("DK") eq "", "country_flag DK suppressed");
-  assert(styles::country_flag("Narnia") eq "", "country_flag unknown");
+  my $pirate = "\x{1F3F4}\x{200D}\x{2620}\x{FE0F}";
+  assert(styles::country_flag("Narnia") eq $pirate, "country_flag unknown");
   assert(styles::country_flag("") eq "", "country_flag empty");
   assert(styles::country_flag(undef) eq "", "country_flag undef");
 }

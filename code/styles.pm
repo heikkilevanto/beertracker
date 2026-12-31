@@ -137,8 +137,10 @@ sub seasonal_marker {
 } # seasonal_marker
 
 my %COUNTRY_FLAGS;
+my $UNKNOWN_COUNTRY_FLAG = "\x{1F3F4}\x{200D}\x{2620}\x{FE0F}"; # 🏴‍☠️
 
 # Returns the Unicode flag for a known country. Denmark is deliberately blank.
+# Unknown countries get a pirate flag.
 sub country_flag {
   my $country = shift // "";
   $country =~ s/^\s+|\s+$//g;
@@ -155,8 +157,8 @@ sub country_flag {
     }
   }
   my $code = $COUNTRY_FLAGS{uc($country)} // "";
-  return "" if $code eq "" || $code eq "DK";
-  return "" unless $code =~ /^[A-Z]{2}$/;
+  return "" if $code eq "DK";
+  return $UNKNOWN_COUNTRY_FLAG unless $code =~ /^[A-Z]{2}$/;
   return join("", map { chr(0x1F1E6 + ord($_) - ord("A")) } split //, $code);
 } # country_flag
 
