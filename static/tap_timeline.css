@@ -81,9 +81,13 @@ table.tap-detail th, table.tap-detail td {
 }
 table.tap-detail th { font-weight: bold; }
 
-.tap-tabs { margin-left: auto; font-size: .9em; }
-.tap-tabs a { text-decoration: none; }
+.tap-tabs {
+  display: inline-flex; gap: .3em; font-size: .9em;
+  padding: 2px; border: 1px solid #888; border-radius: 5px;
+}
+.tap-tabs a { text-decoration: none; padding: 1px 8px; border-radius: 3px; }
 .tap-tabs a span { color: #ddd; }
+.tap-tabs a.viewactive { background: rgba(255,255,255,.15); }
 .tap-tabs a.viewactive span { color: #FFD700; font-weight: bold; }
 
 .sum-overview { margin: .2em 0 .6em; font-size: .9em; }

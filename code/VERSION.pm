@@ -7,9 +7,9 @@ use warnings;
 sub version_info {
     return {
         tag     => 'v3.6',
-        commits => 32,
-        date    => '2026-12-30 20:11:03 ',
-        commit  => 'ed524c5',
+        commits => 33,
+        date    => '2026-12-31 17:37:58 ',
+        commit  => '4f3cb4c',
         branch  => 'master',
     };
 }

@@ -733,7 +733,7 @@ sub render_summary {
     } else {
         print "<th class='num'>Kegs</th><th class='num'>Beers</th>";
     }
-    print "<th class='num'>Avg days</th><th class='num'>Rate<br/>Gl</th>"
+    print "<th class='num'>Days</th><th class='num'>Rate</th>"
         . "<th>Top styles</th></tr></thead>\n<tbody>\n";
 
     foreach my $tap (sort { $a <=> $b } keys %taps) {
